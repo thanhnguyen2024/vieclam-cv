@@ -7,7 +7,6 @@
 name = "vieclam-cv"
 compatibility_date = "2025-12-01"
 compatibility_flags = ["nodejs_compat"]
-pages_build_output_dir = "dist"
 
 # D1 database — job postings, companies, applications, taxonomy, admin users.
 # Access in code via: import { env } from 'cloudflare:workers' -> env.DB
