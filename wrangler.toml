@@ -8,6 +8,15 @@ name = "vieclam-cv"
 compatibility_date = "2025-12-01"
 compatibility_flags = ["nodejs_compat"]
 
+# Preserve variables/secrets set in the Cloudflare dashboard (e.g.
+# TURNSTILE_SECRET) across deploys instead of wiping them.
+keep_vars = true
+
+# Plain (non-secret) environment variables. Secrets such as
+# TURNSTILE_SECRET live only in the dashboard — never in this file.
+[vars]
+TURNSTILE_SITE_KEY = "0x4AAAAAAGntVJXpKtT3WSHS"
+
 # D1 database — job postings, companies, applications, taxonomy, admin users.
 # Access in code via: import { env } from 'cloudflare:workers' -> env.DB
 [[d1_databases]]
