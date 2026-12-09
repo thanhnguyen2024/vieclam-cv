@@ -25,7 +25,10 @@ const desc =
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="icon" href="/favicon.ico" sizes="any" />
+    <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <meta name="theme-color" content="#1C3E6C" />
     <title>{title}</title>
     <meta name="description" content={desc} />
     <link rel="canonical" href={canonical} />
@@ -54,7 +57,7 @@ const desc =
   <body class={bodyClass}>
     <header class="site-header">
       <div class="container header-inner">
-        <a class="logo" href="/" aria-label="ViệcLàm.cv — trang chủ">ViệcLàm<span class="tld">.cv</span></a>
+        <a href="/" class="brand"><img src="/logo.png" alt="ViệcLàm.cv" width="944" height="233" /></a>
         <nav class="main-nav" aria-label="Điều hướng chính">
           <a href="/viec-lam">Tìm việc</a>
           <a href="/da-luu">Đã lưu</a>
