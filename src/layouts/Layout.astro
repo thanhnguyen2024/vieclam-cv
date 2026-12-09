@@ -4,6 +4,10 @@ import '../styles/global.css';
 
 interface Props {
   title: string;
+  /** Social-share title (og:title / twitter:title). Defaults to `title`.
+      Keep it short: share cards already show the domain above the title,
+      and long titles wrap onto a second line in Facebook's card. */
+  ogTitle?: string;
   description?: string;
   /** Path beginning with "/" — used for canonical + OG URL. Defaults to current path. */
   canonicalPath?: string;
@@ -12,7 +16,8 @@ interface Props {
   bodyClass?: string;
 }
 
-const { title, description, canonicalPath, robots, bodyClass } = Astro.props;
+const { title, ogTitle, description, canonicalPath, robots, bodyClass } = Astro.props;
+const socialTitle = ogTitle ?? title;
 const site = 'https://vieclam.cv';
 const canonical = new URL(canonicalPath ?? Astro.url.pathname, site).toString();
 const desc =
@@ -35,7 +40,7 @@ const desc =
     {robots && <meta name="robots" content={robots} />}
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content="ViệcLàm.cv" />
-    <meta property="og:title" content={title} />
+    <meta property="og:title" content={socialTitle} />
     <meta property="og:description" content={desc} />
     <meta property="og:url" content={canonical} />
     <meta property="og:locale" content="vi_VN" />
@@ -45,7 +50,7 @@ const desc =
     <meta property="og:image:type" content="image/png" />
     <meta property="og:image:alt" content="ViệcLàm.cv — Tìm việc nhanh, đúng việc thật" />
     <meta name="twitter:card" content="summary_large_image" />
-    <meta name="twitter:title" content={title} />
+    <meta name="twitter:title" content={socialTitle} />
     <meta name="twitter:description" content={desc} />
     <meta name="twitter:image" content="https://vieclam.cv/og-image.png" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
