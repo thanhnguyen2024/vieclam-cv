@@ -286,7 +286,7 @@ a:hover { text-decoration: underline; }
   color: var(--muted);
   pointer-events: none;
 }
-.input-icon-wrap input { padding-left: 44px; padding-right: 48px; }
+.field .input-icon-wrap input { padding-left: 44px; padding-right: 48px; }
 /* The custom clear button replaces the browser's native search cancel. */
 .input-icon-wrap input::-webkit-search-cancel-button { -webkit-appearance: none; appearance: none; }
 .input-clear {
