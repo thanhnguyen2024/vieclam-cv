@@ -21,5 +21,17 @@ declare namespace Cloudflare {
     /** Optional Cloudflare Turnstile keys (wired by the founder later). */
     TURNSTILE_SITE_KEY?: string;
     TURNSTILE_SECRET?: string;
+    /** Optional Cloudflare send_email binding (only if [[send_email]] is
+     *  enabled in wrangler.toml) — one of the two mailer transports. */
+    EMAIL?: SendEmail;
+    /** Email notification config — see src/lib/mailer.ts header for setup.
+     *  MAIL_PROVIDER: 'resend' | 'cloudflare' (unset = auto-detect/no-op). */
+    MAIL_PROVIDER?: string;
+    /** Sender identity, default "ViệcLàm.cv <thong-bao@vieclam.cv>". */
+    MAIL_FROM?: string;
+    /** Admin inbox for new-job alerts, default thanhnc275@gmail.com. */
+    ADMIN_NOTIFY_EMAIL?: string;
+    /** SECRET (dashboard only, never committed) — Resend API key. */
+    RESEND_API_KEY?: string;
   }
 }

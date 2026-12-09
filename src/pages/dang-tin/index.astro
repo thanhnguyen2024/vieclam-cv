@@ -4,7 +4,8 @@
 import { env } from 'cloudflare:workers';
 import Layout from '../../layouts/Layout.astro';
 import { getCategories, getLocations } from '../../lib/db';
-import { slugify, isValidEmail, EMPLOYMENT_TYPE_LABEL } from '../../lib/format';
+import { slugify, isValidEmail, formatSalary, EMPLOYMENT_TYPE_LABEL } from '../../lib/format';
+import { notifyAdminNewJob } from '../../lib/mailer';
 import { prepareAttachments, type PreparedAttachment } from '../../lib/attachments';
 import { honeypotTripped, verifyTurnstile, turnstileEnabled } from '../../lib/turnstile';
 
@@ -162,6 +163,27 @@ if (Astro.request.method === 'POST') {
           .bind(jobId, att.kind, att.r2Key, att.originalName, att.bytes.length, att.kind === 'image' ? sortOrder++ : 0)
           .run();
       }
+
+      // Fire-and-forget: alert the admin inbox about the new pending post.
+      // No-op (logged) until a mail provider is configured; can never fail
+      // or delay this submission.
+      notifyAdminNewJob(env, {
+        jobTitle: title,
+        companyName,
+        categoryName: categories.find((c) => c.id === categoryId)?.name ?? null,
+        locationName: locations.find((l) => l.id === locationId)?.name ?? null,
+        salaryText: formatSalary({
+          salary_min: salaryType === 'negotiable' ? null : salaryMin,
+          salary_max: salaryType === 'negotiable' ? null : salaryMax,
+          salary_type: salaryType,
+        }),
+        contactName,
+        contactEmail,
+        contactPhone: contactPhone || null,
+        imageCount: prepared.filter((a) => a.kind === 'image').length,
+        fileCount: prepared.filter((a) => a.kind === 'file').length,
+        postedAt: new Date(),
+      });
       return Astro.redirect('/dang-tin/thanh-cong');
     } catch {
       // DB write failed after upload — best-effort cleanup of orphaned objects.

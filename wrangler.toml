@@ -16,6 +16,11 @@ keep_vars = true
 # TURNSTILE_SECRET live only in the dashboard — never in this file.
 [vars]
 TURNSTILE_SITE_KEY = "0x4AAAAAAGntVJXpKtT3WSHS"
+# Email notifications (src/lib/mailer.ts): set to "resend" or "cloudflare"
+# in the dashboard (Settings → Variables) once the matching credential is in
+# place. Empty = auto-detect from credentials, else notifications are a
+# logged no-op. RESEND_API_KEY is a dashboard SECRET — never put it here.
+MAIL_PROVIDER = ""
 
 # D1 database — job postings, companies, applications, taxonomy, admin users.
 # Access in code via: import { env } from 'cloudflare:workers' -> env.DB
@@ -36,3 +41,10 @@ bucket_name = "vieclam-files"
 [[kv_namespaces]]
 binding = "CACHE"
 id = "196fb77f7d4641a1bcf9671b483c0d46"
+
+# Email sending binding — OPTIONAL alternative mail transport (the default
+# plan is Resend via RESEND_API_KEY secret; see src/lib/mailer.ts header).
+# To use Cloudflare sending instead: uncomment, deploy, verify destination
+# addresses in Email Routing, and set MAIL_PROVIDER = "cloudflare".
+# [[send_email]]
+# name = "EMAIL"
