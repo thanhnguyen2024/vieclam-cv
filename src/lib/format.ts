@@ -132,6 +132,19 @@ export function timeAgo(s: string, now: Date = new Date()): string {
   return `${dd}/${mm}/${d.getUTCFullYear()}`;
 }
 
+/**
+ * Deterministic index into the muted avatar palette (.avatar-0 … .avatar-5 in
+ * global.css), hashed from the company name so a company always gets the
+ * same quiet tint wherever its monogram chip appears.
+ */
+export function avatarIndex(name: string): number {
+  let h = 0;
+  for (let i = 0; i < name.length; i++) {
+    h = (h * 31 + name.charCodeAt(i)) >>> 0;
+  }
+  return h % 6;
+}
+
 /** Sanitize an uploaded file name for use in an R2 key. */
 export function sanitizeFilename(name: string): string {
   const base = name.split(/[\\/]/).pop() ?? 'cv';

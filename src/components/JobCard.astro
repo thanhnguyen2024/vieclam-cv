@@ -1,9 +1,13 @@
 ---
 // Job card — identical structure on home, listings, taxonomy, related, saved.
 // Fixed 48×48 company frame (monogram today, logo image later) so card
-// geometry never changes when content loads.
+// geometry never changes when content loads. The monogram tint is a quiet
+// muted colour picked deterministically by hashing the company name.
+// A stated salary becomes a pill on the title row; "Thỏa thuận" stays a
+// plain line under the meta row. Every published job was hand-moderated,
+// so the "Đã duyệt" badge is a factual statement, shown on every card.
 import type { JobCardRow } from '../lib/db';
-import { formatSalary, employmentTypeLabel, timeAgo } from '../lib/format';
+import { formatSalary, employmentTypeLabel, timeAgo, avatarIndex } from '../lib/format';
 import Icon from './Icon.astro';
 
 interface Props {
@@ -12,14 +16,30 @@ interface Props {
 const { job } = Astro.props;
 const href = `/viec-lam/${job.slug}`;
 const initial = (job.company_name.trim().charAt(0) || 'C').toUpperCase();
+const deadlineLabel = job.deadline ? job.deadline.split('-').reverse().join('/') : null;
+const salaryText = formatSalary(job);
+const hasSalary = salaryText !== 'Thỏa thuận';
 ---
 
 <article class="job-card-wrap">
   <a class="job-card" href={href} aria-label={job.title}>
-    <span class="job-logo" aria-hidden="true">{initial}</span>
+    <span class={`job-logo avatar-${avatarIndex(job.company_name)}`} aria-hidden="true">{initial}</span>
     <span class="job-main">
-      <h3>{job.title}</h3>
-      <div class="company">{job.company_name}</div>
+      <span class="job-title-row">
+        <h3>{job.title}</h3>
+        {
+          hasSalary && (
+            <span class="salary-pill">
+              <Icon name="banknote" />
+              {salaryText}
+            </span>
+          )
+        }
+      </span>
+      <div class="company-row">
+        <span class="company">{job.company_name}</span>
+        <span class="badge-approved"><Icon name="check" />Đã duyệt</span>
+      </div>
       {
         job.location_name && (
           <div class="meta">
@@ -31,9 +51,24 @@ const initial = (job.company_name.trim().charAt(0) || 'C').toUpperCase();
           </div>
         )
       }
-      <div class="salary">{formatSalary(job)}</div>
+      {
+        !hasSalary && (
+          <div class="salary">
+            <Icon name="banknote" />
+            {salaryText}
+          </div>
+        )
+      }
       <div class="card-foot">
-        <span class="chip">{employmentTypeLabel(job.employment_type)}</span>
+        <span class="chip"><Icon name="clock" />{employmentTypeLabel(job.employment_type)}</span>
+        {
+          deadlineLabel && (
+            <span class="deadline">
+              <Icon name="calendar" />
+              Hạn nộp: {deadlineLabel}
+            </span>
+          )
+        }
         <span class="time-ago"><Icon name="clock" />{timeAgo(job.created_at)}</span>
       </div>
     </span>

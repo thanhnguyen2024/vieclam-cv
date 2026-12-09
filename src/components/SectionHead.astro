@@ -1,0 +1,32 @@
+---
+// Section header pattern: small-caps brand eyebrow + title + sub, with an
+// optional "Xem tất cả" link (arrow icon) aligned to the right on desktop.
+import Icon from './Icon.astro';
+
+interface Props {
+  eyebrow: string;
+  title: string;
+  /** id for the <h2>, referenced by the section's aria-labelledby. */
+  id: string;
+  sub?: string;
+  linkHref?: string;
+  linkText?: string;
+}
+const { eyebrow, title, id, sub, linkHref, linkText } = Astro.props;
+---
+
+<div class="section-head">
+  <div class="section-head-main">
+    <p class="eyebrow">{eyebrow}</p>
+    <h2 id={id}>{title}</h2>
+    {sub && <p class="section-sub">{sub}</p>}
+  </div>
+  {
+    linkHref && linkText && (
+      <a class="section-link" href={linkHref}>
+        {linkText}
+        <Icon name="arrow-right" />
+      </a>
+    )
+  }
+</div>

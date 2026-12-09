@@ -80,13 +80,33 @@ const desc =
 
     <footer class="site-footer">
       <div class="container">
-        <a class="logo" href="/">ViệcLàm<span class="tld">.cv</span></a>
-        <p>Tìm việc nhanh, đúng việc thật. Nền tảng việc làm cho người Việt — đăng tin miễn phí, ứng tuyển không cần tài khoản.</p>
-        <p class="footer-links">
-          <a href="/viec-lam">Tất cả việc làm</a> · <a href="/dang-tin">Đăng tin tuyển dụng</a> ·{' '}
-          <a href="/da-luu">Việc đã lưu</a> · <a href="/feed.xml">RSS tin mới</a>
-        </p>
-        <p>© {new Date().getFullYear()} ViệcLàm.cv</p>
+        <div class="footer-grid">
+          <div class="footer-brand">
+            <span class="footer-logo-chip">
+              <img src="/logo.png" alt="ViệcLàm.cv" width="944" height="233" />
+            </span>
+            <p>Tìm việc nhanh, đúng việc thật. Nền tảng việc làm cho người Việt — đăng tin miễn phí, ứng tuyển không cần tài khoản.</p>
+          </div>
+          <nav class="footer-col" aria-label="Việc làm">
+            <h3>Việc làm</h3>
+            <a href="/viec-lam">Tất cả việc làm</a>
+            <a href="/#nganh-nghe">Theo ngành nghề</a>
+            <a href="/#tinh-thanh">Theo tỉnh thành</a>
+            <a href="/feed.xml">RSS tin mới</a>
+          </nav>
+          <nav class="footer-col" aria-label="Ứng viên">
+            <h3>Ứng viên</h3>
+            <a href="/viec-lam">Tìm việc làm</a>
+            <a href="/da-luu">Việc đã lưu</a>
+            <a href="/viec-lam">Hướng dẫn ứng tuyển</a>
+          </nav>
+          <nav class="footer-col" aria-label="Nhà tuyển dụng">
+            <h3>Nhà tuyển dụng</h3>
+            <a href="/dang-tin">Đăng tin tuyển dụng</a>
+            <a href="/admin">Quản trị</a>
+          </nav>
+        </div>
+        <p class="footer-bottom">© {new Date().getFullYear()} ViệcLàm.cv</p>
       </div>
     </footer>
 

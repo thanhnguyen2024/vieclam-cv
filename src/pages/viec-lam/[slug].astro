@@ -101,6 +101,7 @@ const tsOn = turnstileEnabled(env);
       <div class="detail-company">
         {job.company_name}
         {job.company_is_verified === 1 && <span class="badge-verified">Đã xác thực</span>}
+        <span class="badge-approved"><Icon name="check" />Đã duyệt</span>
       </div>
       <p class="detail-meta">
         {
@@ -116,7 +117,12 @@ const tsOn = turnstileEnabled(env);
           <Icon name="clock" />
           Đăng {timeAgo(job.created_at)}
         </span>
-        {job.deadline && <span class="meta-item">Hạn nộp: {job.deadline.split('-').reverse().join('/')}</span>}
+        {job.deadline && (
+          <span class="meta-item">
+            <Icon name="calendar" />
+            Hạn nộp: {job.deadline.split('-').reverse().join('/')}
+          </span>
+        )}
       </p>
       <p class="detail-salary">{formatSalary(job)}</p>
       <div class="detail-actions">
@@ -265,7 +271,7 @@ const tsOn = turnstileEnabled(env);
             )
           }
           <div class="form-actions">
-            <button class="btn" type="submit">Gửi hồ sơ ứng tuyển</button>
+            <button class="btn apply" type="submit">Gửi hồ sơ ứng tuyển</button>
           </div>
           <p class="field-note">
             Cần nhập họ tên, đính kèm CV và ít nhất một thông tin liên hệ (điện thoại hoặc email).
@@ -293,6 +299,6 @@ const tsOn = turnstileEnabled(env);
       {formatSalary(job)}
       <small>{job.company_name}</small>
     </div>
-    <a class="btn" href="#ung-tuyen">Ứng tuyển ngay</a>
+    <a class="btn apply" href="#ung-tuyen">Ứng tuyển ngay</a>
   </div>
 </Layout>

@@ -1,9 +1,12 @@
 ---
-// vieclam.cv — home: hero search, category grid, latest jobs, top provinces.
+// vieclam.cv — home: hero search, category grid, latest jobs, audience band, top provinces.
 import { env } from 'cloudflare:workers';
 import Layout from '../layouts/Layout.astro';
 import JobCard from '../components/JobCard.astro';
 import EmptyState from '../components/EmptyState.astro';
+import SectionHead from '../components/SectionHead.astro';
+import Icon from '../components/Icon.astro';
+import { categoryIcon } from '../lib/category-icons';
 import { getCategories, getLocations, latestJobs, publishedCount } from '../lib/db';
 
 const db = env.DB;
@@ -14,11 +17,25 @@ const [categories, locations, latest, totalPublished] = await Promise.all([
   publishedCount(db),
 ]);
 const topProvinces = [...locations].sort((a, b) => (b.job_count ?? 0) - (a.job_count ?? 0)).slice(0, 12);
+
+// Quick-link chips under the hero search: the most-searched categories.
+const QUICK_SLUGS = [
+  'cong-nghe-thong-tin',
+  'ke-toan-kiem-toan',
+  'kinh-doanh-ban-hang',
+  'marketing-truyen-thong',
+  'ban-le-sieu-thi',
+  'lao-dong-pho-thong',
+];
+const quickCats = QUICK_SLUGS.map((s) => categories.find((c) => c.slug === s)).filter(
+  (c): c is NonNullable<typeof c> => Boolean(c),
+);
 ---
 
 <Layout title="ViệcLàm.cv — Tìm việc nhanh, đúng việc thật">
   <section class="hero">
     <div class="container">
+      <p class="eyebrow">Nền tảng việc làm cho người Việt</p>
       <h1>Tìm việc nhanh, đúng việc thật</h1>
       <p class="tagline">
         {totalPublished > 0
@@ -28,7 +45,13 @@ const topProvinces = [...locations].sort((a, b) => (b.job_count ?? 0) - (a.job_c
       <form class="search-form" method="get" action="/viec-lam" role="search" aria-label="Tìm việc làm">
         <div class="field">
           <label for="q">Từ khóa</label>
-          <input id="q" name="q" type="search" placeholder="Ví dụ: kế toán, bán hàng, lái xe…" autocomplete="off" />
+          <div class="input-icon-wrap">
+            <Icon name="search" class="icon input-icon" />
+            <input id="q" name="q" type="search" placeholder="Ví dụ: kế toán, bán hàng, lái xe…" autocomplete="off" />
+            <button type="button" class="input-clear" id="q-clear" aria-label="Xóa từ khóa" hidden>
+              <Icon name="x" />
+            </button>
+          </div>
         </div>
         <div class="field">
           <label for="nganh">Ngành nghề</label>
@@ -46,19 +69,88 @@ const topProvinces = [...locations].sort((a, b) => (b.job_count ?? 0) - (a.job_c
         </div>
         <button class="btn" type="submit">Tìm việc</button>
       </form>
+
+      {
+        quickCats.length > 0 && (
+          <div class="quick-row">
+            <span class="quick-label">Ngành nổi bật:</span>
+            <div class="quick-chips">
+              {quickCats.map((c) => (
+                <a class="quick-chip" href={`/nganh/${c.slug}`}>
+                  {c.name}
+                </a>
+              ))}
+              {/* Filter chips map to real listing filters only: the salary
+                  buckets in lib/db.ts (no 15-triệu threshold exists) and the
+                  employment-type filter. */}
+              <a class="quick-chip" href="/viec-lam?luong=10-20">Lương 10 – 20 triệu</a>
+              <a class="quick-chip" href="/viec-lam?loai=FULL_TIME">Toàn thời gian</a>
+            </div>
+          </div>
+        )
+      }
+
+      <script is:inline>
+        // Hero keyword field: the clear (×) button appears only while the
+        // field has text. Its space is reserved in CSS, so toggling it
+        // never shifts the layout.
+        (function () {
+          var input = document.getElementById('q');
+          var clear = document.getElementById('q-clear');
+          if (!input || !clear) return;
+          function sync() {
+            clear.hidden = input.value.length === 0;
+          }
+          input.addEventListener('input', sync);
+          clear.addEventListener('click', function () {
+            input.value = '';
+            sync();
+            input.focus();
+          });
+          sync();
+        })();
+      </script>
+
+      <ul class="hero-meta">
+        <li>
+          <Icon name="grid" />
+          {categories.length} ngành nghề
+        </li>
+        <li>
+          <Icon name="map-pin" />
+          {locations.length} tỉnh thành
+        </li>
+        <li>
+          <Icon name="check" />
+          Đăng tin miễn phí
+        </li>
+        <li>
+          <Icon name="shield-check" />
+          Mọi tin đều được duyệt tay trước khi đăng
+        </li>
+      </ul>
     </div>
   </section>
 
   <div class="container">
-    <section class="section" aria-labelledby="h-cats">
-      <h2 id="h-cats">Việc làm theo ngành nghề</h2>
-      <p class="section-sub">Chọn ngành để xem các tin đang tuyển.</p>
+    <section class="section" id="nganh-nghe" aria-labelledby="h-cats">
+      <SectionHead
+        eyebrow="Ngành nghề"
+        title="Việc làm theo ngành nghề"
+        id="h-cats"
+        sub="Chọn ngành để xem các tin đang tuyển."
+      />
       <div class="grid-cats">
         {
           categories.map((c) => (
             <a class="cat-card" href={`/nganh/${c.slug}`}>
-              <span class="cat-name">{c.name}</span>
-              <span class="cat-count">{c.job_count ?? 0} việc đang tuyển</span>
+              <span class="cat-icon">
+                <Icon name={categoryIcon(c.slug)} />
+              </span>
+              <span class="cat-text">
+                <span class="cat-name">{c.name}</span>
+                <span class="cat-count">{c.job_count ?? 0} việc đang tuyển</span>
+              </span>
             </a>
           ))
         }
@@ -66,8 +158,14 @@ const topProvinces = [...locations].sort((a, b) => (b.job_count ?? 0) - (a.job_c
     </section>
 
     <section class="section" aria-labelledby="h-latest">
-      <h2 id="h-latest">Việc làm mới nhất</h2>
-      <p class="section-sub">Các tin tuyển dụng vừa được duyệt đăng.</p>
+      <SectionHead
+        eyebrow="Tin mới đăng"
+        title="Việc làm mới nhất"
+        id="h-latest"
+        sub="Các tin tuyển dụng vừa được duyệt đăng."
+        linkHref="/viec-lam"
+        linkText="Xem tất cả"
+      />
       {
         latest.length > 0 ? (
           <div class="job-list">
@@ -84,18 +182,59 @@ const topProvinces = [...locations].sort((a, b) => (b.job_count ?? 0) - (a.job_c
           </EmptyState>
         )
       }
-      {
-        latest.length > 0 && (
-          <p class="section-actions">
-            <a class="btn secondary" href="/viec-lam">Xem tất cả việc làm</a>
-          </p>
-        )
-      }
     </section>
 
-    <section class="section" aria-labelledby="h-provinces">
-      <h2 id="h-provinces">Việc làm theo tỉnh thành</h2>
-      <p class="section-sub">Tìm việc gần nơi bạn sống.</p>
+    <section class="section" aria-labelledby="h-audience">
+      <h2 id="h-audience" class="sr-only">Hướng dẫn cho ứng viên và nhà tuyển dụng</h2>
+      <div class="audience-grid">
+        <div class="audience-panel">
+          <p class="eyebrow">Dành cho ứng viên</p>
+          <h3>Ba bước tới việc làm mới</h3>
+          <ol class="steps">
+            <li>
+              <span class="step-num" aria-hidden="true">1</span>
+              <span><strong>Tìm việc theo ngành và tỉnh thành</strong> — lọc đúng nhu cầu của bạn trong danh sách tin đã duyệt.</span>
+            </li>
+            <li>
+              <span class="step-num" aria-hidden="true">2</span>
+              <span><strong>Xem chi tiết và lưu tin</strong> — đọc kỹ mô tả, mức lương, hạn nộp; lưu lại tin bạn quan tâm.</span>
+            </li>
+            <li>
+              <span class="step-num" aria-hidden="true">3</span>
+              <span><strong>Ứng tuyển ngay, đính kèm CV</strong> — gửi hồ sơ thẳng tới nhà tuyển dụng, không cần tài khoản.</span>
+            </li>
+          </ol>
+          <a class="btn" href="/viec-lam">Tìm việc ngay</a>
+        </div>
+        <div class="audience-panel">
+          <p class="eyebrow">Dành cho nhà tuyển dụng</p>
+          <h3>Ba bước nhận hồ sơ ứng viên</h3>
+          <ol class="steps">
+            <li>
+              <span class="step-num" aria-hidden="true">1</span>
+              <span><strong>Đăng tin miễn phí</strong> — điền biểu mẫu đăng tin, đính kèm ảnh và mẫu CV nếu có.</span>
+            </li>
+            <li>
+              <span class="step-num" aria-hidden="true">2</span>
+              <span><strong>Chờ duyệt nhanh</strong> — mọi tin được duyệt tay trước khi hiển thị để bảo đảm tin thật.</span>
+            </li>
+            <li>
+              <span class="step-num" aria-hidden="true">3</span>
+              <span><strong>Nhận hồ sơ trong mục quản trị</strong> — xem và tải CV của ứng viên ngay trên hệ thống.</span>
+            </li>
+          </ol>
+          <a class="btn secondary" href="/dang-tin">Đăng tin miễn phí</a>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="tinh-thanh" aria-labelledby="h-provinces">
+      <SectionHead
+        eyebrow="Địa phương"
+        title="Việc làm theo tỉnh thành"
+        id="h-provinces"
+        sub="Tìm việc gần nơi bạn sống."
+      />
       <div class="province-links">
         {topProvinces.map((l) => <a href={`/tinh/${l.slug}`}>Việc làm tại {l.name}</a>)}
       </div>

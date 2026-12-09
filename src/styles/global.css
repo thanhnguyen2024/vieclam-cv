@@ -53,6 +53,30 @@ body {
 a { color: var(--brand); text-decoration: none; }
 a:hover { text-decoration: underline; }
 
+::selection { background: var(--brand); color: #fff; }
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* Small-caps brand label that opens the hero and every section header. */
+.eyebrow {
+  color: var(--brand);
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  margin: 0 0 8px;
+}
+
 :focus-visible {
   outline: 3px solid rgba(14, 122, 95, 0.45);
   outline-offset: 2px;
@@ -141,19 +165,55 @@ a:hover { text-decoration: underline; }
   margin-top: 56px;
   background: var(--ink);
   color: #cfe0da;
-  padding: 32px 0;
+  padding: 40px 0 24px;
 }
-.site-footer .logo { color: #fff; display: inline-flex; align-items: center; min-height: 44px; }
 .site-footer p { margin: 8px 0; font-size: 14px; }
 .site-footer a { color: #9fd8c6; }
-.footer-links { display: flex; flex-wrap: wrap; align-items: center; gap: 0 4px; }
-.footer-links a { display: inline-flex; align-items: center; min-height: 44px; padding: 0 6px; }
+.footer-grid { display: grid; gap: 24px; }
+@media (min-width: 820px) {
+  .footer-grid { grid-template-columns: 1.5fr 1fr 1fr 1fr; gap: 32px; }
+}
+/* The image logo is dark-on-transparent, so in the dark footer it sits on a
+   white chip (same reserved 944:233 box as the header lockup). */
+.footer-logo-chip {
+  display: inline-flex;
+  align-items: center;
+  background: #fff;
+  border-radius: var(--radius-sm);
+  padding: 8px 12px;
+}
+.footer-logo-chip img { height: 32px; width: auto; display: block; }
+.footer-brand p { max-width: 300px; margin-top: 16px; }
+.footer-col h3 {
+  color: #fff;
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  margin: 4px 0 8px;
+}
+.footer-col a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 2px 0;
+  font-size: 14px;
+  margin-right: 16px;
+}
+@media (min-width: 820px) {
+  .footer-col a { display: flex; margin-right: 0; }
+}
+.footer-bottom {
+  border-top: 1px solid rgba(255, 255, 255, 0.14);
+  margin-top: 32px;
+  padding-top: 16px;
+}
 
 /* ---------- Hero & search ---------- */
 .hero {
   background: var(--brand-soft);
   border-bottom: 1px solid var(--border);
-  padding: 32px 0;
+  padding: 40px 0 32px;
 }
 .hero h1 {
   font-size: 28px;
@@ -162,6 +222,44 @@ a:hover { text-decoration: underline; }
   letter-spacing: -0.01em;
 }
 .hero .tagline { color: var(--muted); margin: 0 0 20px; font-size: 16px; }
+/* Quick-link chips under the search card: real category links, one row. */
+.quick-row {
+  display: flex;
+  align-items: center;
+  gap: 8px 12px;
+  flex-wrap: wrap;
+  margin-top: 16px;
+}
+.quick-label { font-size: 14px; font-weight: 600; color: var(--ink); }
+.quick-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.quick-chip {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 8px 12px;
+  color: var(--ink);
+  font-size: 14px;
+  font-weight: 600;
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+}
+.quick-chip:hover { border-color: var(--brand); background: var(--brand-soft); text-decoration: none; }
+/* Factual strip: counts come from the taxonomy queries, never invented. */
+.hero-meta {
+  list-style: none;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 24px;
+  margin: 20px 0 0;
+  padding: 16px 0 0;
+  border-top: 1px solid var(--border);
+  color: var(--ink);
+  font-size: 14px;
+  font-weight: 600;
+}
+.hero-meta li { display: inline-flex; align-items: center; gap: 8px; }
+.hero-meta svg { width: 18px; height: 18px; color: var(--brand); }
 .search-form {
   background: var(--card);
   border: 1px solid var(--border);
@@ -173,6 +271,49 @@ a:hover { text-decoration: underline; }
 }
 @media (min-width: 820px) {
   .search-form { grid-template-columns: 1.6fr 1fr 1fr auto; align-items: end; }
+}
+/* Hero keyword field: magnifier inside, clear (×) appears when the field
+   has text. Both adornments live in space the input always reserves, so
+   nothing moves when they show or hide. */
+.input-icon-wrap { position: relative; }
+.input-icon-wrap .input-icon {
+  position: absolute;
+  left: 12px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 20px;
+  height: 20px;
+  color: var(--muted);
+  pointer-events: none;
+}
+.input-icon-wrap input { padding-left: 44px; padding-right: 48px; }
+/* The custom clear button replaces the browser's native search cancel. */
+.input-icon-wrap input::-webkit-search-cancel-button { -webkit-appearance: none; appearance: none; }
+.input-clear {
+  position: absolute;
+  right: 2px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 44px;
+  height: 44px;
+  border: 0;
+  background: transparent;
+  border-radius: var(--radius-sm);
+  color: var(--muted);
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.input-clear:hover { background: var(--brand-soft); color: var(--ink); }
+.input-clear svg { width: 18px; height: 18px; }
+.input-clear[hidden] { display: none; }
+/* Strong, clearly visible focus ring across the hero search fields. */
+.search-form .field input:focus,
+.search-form .field select:focus {
+  border-color: var(--brand);
+  outline: 3px solid rgba(14, 122, 95, 0.45);
+  outline-offset: 0;
 }
 
 /* ---------- Forms (FormField pattern) ---------- */
@@ -242,15 +383,43 @@ a:hover { text-decoration: underline; }
 .btn.small { min-height: 44px; padding: 8px 16px; font-size: 14px; }
 .btn.danger { background: var(--danger); }
 .btn.danger:hover { background: var(--danger); }
+/* The single conversion action (apply) uses a deep burnt orange from the
+   logo's ".cv" orange family, darkened until white text passes 4.5:1
+   (#B45309 = 5.02:1, hover #96460A = 6.61:1). Nothing else is orange. */
+.btn.apply { background: #b45309; }
+.btn.apply:hover { background: #96460a; }
 .btn.ghost { background: transparent; color: var(--muted); border: 1px solid var(--border); }
 .btn.ghost:hover { background: #fff; color: var(--ink); }
 .btn.block { width: 100%; }
 
 /* ---------- Sections ---------- */
 .section { margin-top: 40px; }
+@media (min-width: 820px) { .section { margin-top: 56px; } }
 .section h2 { font-size: 20px; margin: 0 0 4px; }
 .section .section-sub { color: var(--muted); margin: 0 0 16px; font-size: 14px; }
 .section-actions { text-align: center; margin-top: 24px; }
+/* Section header: eyebrow + title + sub, optional "Xem tất cả" link. */
+.section-head {
+  display: flex;
+  align-items: flex-end;
+  gap: 16px;
+  margin-bottom: 16px;
+}
+.section-head-main { flex: 1; min-width: 0; }
+.section-head .section-sub { margin-bottom: 0; }
+.section-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 700;
+  font-size: 14px;
+  min-height: 44px;
+  padding: 4px 0;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+.section-link svg { width: 16px; height: 16px; }
+.section-link:hover { text-decoration: none; color: var(--brand-hover); }
 .grid-cats { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; }
 @media (min-width: 700px) { .grid-cats { grid-template-columns: repeat(3, 1fr); } }
 @media (min-width: 1000px) { .grid-cats { grid-template-columns: repeat(4, 1fr); } }
@@ -260,11 +429,36 @@ a:hover { text-decoration: underline; }
   border-radius: var(--radius);
   padding: 16px;
   color: var(--ink);
-  display: block;
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
 }
 .cat-card:hover { border-color: var(--brand); text-decoration: none; }
+/* Category icon in a brand-soft chip; on hover the chip fills brand and the
+   icon turns white. Colour/transform only — geometry never changes. */
+.cat-icon {
+  flex: 0 0 44px;
+  width: 44px;
+  height: 44px;
+  border-radius: var(--radius-sm);
+  background: var(--brand-soft);
+  color: var(--brand-hover);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+.cat-icon svg { width: 22px; height: 22px; }
+.cat-card:hover .cat-icon { background: var(--brand); color: #fff; }
+.cat-card .cat-text { flex: 1; min-width: 0; }
 .cat-card .cat-name { font-weight: 700; font-size: 16px; display: block; }
 .cat-card .cat-count { color: var(--muted); font-size: 13px; }
+/* Narrow screens: icon stacks above the name — icon + a long unbreakable
+   word ("Marketing", "Logistics") would otherwise force the card wider
+   than its 2-column grid cell. */
+@media (max-width: 699px) {
+  .cat-card { flex-direction: column; gap: 8px; }
+}
 .province-links { display: flex; flex-wrap: wrap; gap: 8px; }
 .province-links a {
   background: var(--card);
@@ -312,24 +506,82 @@ a:hover { text-decoration: underline; }
   overflow: hidden;
 }
 .job-logo img { width: 100%; height: 100%; object-fit: cover; display: block; }
+/* Monogram tints: six quiet muted pairs (every text/background pair ≥ 4.5:1),
+   picked by hashing the company name — see avatarIndex() in lib/format.ts. */
+.avatar-0 { background: #e6f4ef; color: #0a5f4a; }
+.avatar-1 { background: #e9eef5; color: #33506e; }
+.avatar-2 { background: #f6eedf; color: #71590f; }
+.avatar-3 { background: #f7eaea; color: #8a3a34; }
+.avatar-4 { background: #eceaf6; color: #4c3f78; }
+.avatar-5 { background: #e4f0f2; color: #275e66; }
 .job-card .job-main { flex: 1; min-width: 0; }
-.job-card h3 { margin: 0 0 4px; font-size: 16px; line-height: 1.4; }
+/* The pill never shrinks (nowrap); on narrow cards the row wraps and the
+   pill drops to its own line, still right-aligned via margin-left: auto. */
+.job-title-row { display: flex; align-items: flex-start; gap: 8px 12px; flex-wrap: wrap; }
+.job-card h3 { margin: 0 0 4px; font-size: 16px; line-height: 1.4; flex: 1; min-width: 0; }
+/* Salary pill on the title row — only when the job states a real figure.
+   brand-hover on brand-soft = 6.75:1. */
+.salary-pill {
+  flex: 0 0 auto;
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  background: var(--brand-soft);
+  color: var(--brand-hover);
+  font-weight: 700;
+  font-size: 13px;
+  padding: 4px 10px;
+  border-radius: var(--radius-sm);
+  min-height: 28px;
+  white-space: nowrap;
+}
+.salary-pill svg { width: 14px; height: 14px; flex: 0 0 14px; }
+/* Single-column cards: the title takes the full row and the pill wraps to
+   its own line underneath (still right-aligned) instead of squeezing the
+   title into a one-word-per-line column. */
+@media (max-width: 699px) {
+  .job-title-row h3 { flex-basis: 100%; }
+}
+.job-card .company-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .job-card .company { font-weight: 600; font-size: 14px; }
+/* Every published job passed manual moderation — the badge states exactly
+   that, nothing more. */
+.badge-approved {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--brand-hover);
+  font-size: 13px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.badge-approved svg { width: 14px; height: 14px; flex: 0 0 14px; }
 .job-card .meta {
   color: var(--muted);
   font-size: 13px;
   margin-top: 4px;
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   gap: 4px;
   flex-wrap: wrap;
 }
 .job-card .meta svg { width: 14px; height: 14px; flex: 0 0 14px; }
-.job-card .salary { color: var(--brand); font-weight: 800; margin-top: 8px; font-size: 16px; }
+.job-card .salary {
+  color: var(--brand);
+  font-weight: 800;
+  margin-top: 8px;
+  font-size: 16px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.job-card .salary svg { width: 18px; height: 18px; flex: 0 0 18px; }
 .job-card .card-foot { display: flex; align-items: center; gap: 8px; margin-top: 8px; flex-wrap: wrap; }
 .chip {
   display: inline-flex;
   align-items: center;
+  gap: 4px;
   background: var(--brand-soft);
   color: var(--brand-hover);
   font-size: 13px;
@@ -338,6 +590,9 @@ a:hover { text-decoration: underline; }
   border-radius: var(--radius-sm);
   min-height: 28px;
 }
+.chip svg { width: 14px; height: 14px; flex: 0 0 14px; }
+.deadline { color: var(--muted); font-size: 13px; display: inline-flex; align-items: center; gap: 4px; }
+.deadline svg { width: 14px; height: 14px; flex: 0 0 14px; }
 .time-ago { color: var(--muted); font-size: 13px; margin-left: auto; display: inline-flex; align-items: center; gap: 4px; }
 .time-ago svg { width: 14px; height: 14px; }
 
@@ -467,15 +722,26 @@ a:hover { text-decoration: underline; }
 
 /* ---------- Empty states, alerts, skeleton ---------- */
 .empty {
-  background: var(--card);
-  border: 1.5px dashed var(--border);
+  background: var(--brand-soft);
+  border: 1px solid var(--border);
   border-radius: var(--radius);
   padding: 32px 16px;
   text-align: center;
   color: var(--muted);
 }
-.empty .empty-icon { color: var(--muted); margin-bottom: 8px; }
-.empty .empty-icon svg { width: 32px; height: 32px; }
+.empty .empty-icon {
+  width: 56px;
+  height: 56px;
+  margin: 0 auto 12px;
+  border-radius: var(--radius);
+  background: var(--card);
+  border: 1px solid var(--border);
+  color: var(--brand);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.empty .empty-icon svg { width: 28px; height: 28px; }
 .empty strong { color: var(--ink); display: block; font-size: 16px; margin-bottom: 4px; }
 .empty .empty-action { margin-top: 16px; }
 .alert { border-radius: var(--radius-sm); padding: 16px; margin: 0 0 16px; font-size: 14px; }
@@ -502,6 +768,37 @@ a:hover { text-decoration: underline; }
 .skeleton-line.short { height: 14px; width: 40%; margin-bottom: 0; }
 
 .section .job-list { margin-top: 16px; }
+
+/* ---------- Audience band (candidates / employers) ---------- */
+.audience-grid { display: grid; gap: 16px; }
+@media (min-width: 820px) { .audience-grid { grid-template-columns: 1fr 1fr; } }
+.audience-panel {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 24px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+}
+.audience-panel h3 { font-size: 20px; margin: 0 0 16px; }
+.steps { list-style: none; margin: 0 0 24px; padding: 0; display: grid; gap: 16px; }
+.steps li { display: flex; gap: 12px; align-items: flex-start; font-size: 14px; color: var(--muted); }
+.steps li strong { color: var(--ink); }
+.step-num {
+  flex: 0 0 32px;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: var(--brand-soft);
+  color: var(--brand-hover);
+  font-weight: 800;
+  font-size: 14px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.audience-panel .btn { margin-top: auto; }
 
 /* ---------- Job detail ---------- */
 .detail-card {
