@@ -5,6 +5,7 @@ import { env } from 'cloudflare:workers';
 import Layout from '../../layouts/Layout.astro';
 import { getCategories, getLocations } from '../../lib/db';
 import { slugify, isValidEmail, EMPLOYMENT_TYPE_LABEL } from '../../lib/format';
+import { prepareAttachments, type PreparedAttachment } from '../../lib/attachments';
 import { honeypotTripped, verifyTurnstile, turnstileEnabled } from '../../lib/turnstile';
 
 const db = env.DB;
@@ -70,7 +71,23 @@ if (Astro.request.method === 'POST') {
   if (deadline && !/^\d{4}-\d{2}-\d{2}$/.test(deadline)) errors.push('Hạn nộp hồ sơ chưa đúng định dạng.');
   if (description.length < 30) errors.push('Mô tả công việc cần ít nhất 30 ký tự để ứng viên hiểu rõ vị trí.');
 
+  // Attachments: validate EVERYTHING (fields above + every file) before any
+  // R2/DB write, so a bad file rejects the whole submission atomically.
+  // Images are fully decoded + re-encoded to WebP inside prepareAttachments.
+  let prepared: PreparedAttachment[] = [];
   if (errors.length === 0) {
+    const imageFiles = form
+      .getAll('images')
+      .filter((f): f is File => f instanceof File && f.size > 0);
+    const docRaw = form.get('attachment_file');
+    const docFile = docRaw instanceof File && docRaw.size > 0 ? docRaw : null;
+    const result = await prepareAttachments(env.IMAGES, imageFiles, docFile);
+    prepared = result.prepared;
+    errors.push(...result.errors);
+  }
+
+  if (errors.length === 0) {
+    const uploadedKeys: string[] = [];
     try {
       const companySlug = slugify(companyName) || `cong-ty-${Date.now()}`;
       let company = await db
@@ -104,7 +121,15 @@ if (Astro.request.method === 'POST') {
         jobSlug = `${baseSlug}-${i}`;
       }
 
-      await db
+      // All validation passed — only now upload the prepared objects to R2.
+      for (const att of prepared) {
+        await env.BUCKET.put(att.r2Key, att.bytes, {
+          httpMetadata: { contentType: att.contentType },
+        });
+        uploadedKeys.push(att.r2Key);
+      }
+
+      const jobRes = await db
         .prepare(
           `INSERT INTO jobs (company_id, category_id, location_id, title, slug, description, requirements,
                              salary_min, salary_max, salary_currency, salary_type, employment_type, deadline, status, source)
@@ -125,8 +150,28 @@ if (Astro.request.method === 'POST') {
           deadline || null,
         )
         .run();
+      const jobId = Number(jobRes.meta.last_row_id);
+
+      let sortOrder = 0;
+      for (const att of prepared) {
+        await db
+          .prepare(
+            `INSERT INTO job_attachments (job_id, kind, r2_key, original_name, size_bytes, sort_order)
+             VALUES (?, ?, ?, ?, ?, ?)`,
+          )
+          .bind(jobId, att.kind, att.r2Key, att.originalName, att.bytes.length, att.kind === 'image' ? sortOrder++ : 0)
+          .run();
+      }
       return Astro.redirect('/dang-tin/thanh-cong');
     } catch {
+      // DB write failed after upload — best-effort cleanup of orphaned objects.
+      for (const key of uploadedKeys) {
+        try {
+          await env.BUCKET.delete(key);
+        } catch {
+          /* best effort */
+        }
+      }
       errors.push('Có lỗi xảy ra khi gửi tin, vui lòng thử lại sau ít phút.');
     }
   }
@@ -161,7 +206,7 @@ const v = (name: string) => old[name] ?? '';
       )
     }
 
-    <form class="content-card" method="post" action="/dang-tin">
+    <form class="content-card" method="post" action="/dang-tin" enctype="multipart/form-data">
       <div class="hp-field" aria-hidden="true">
         <label>Không điền vào ô này<input type="text" name="vl_hp" tabindex="-1" autocomplete="off" /></label>
       </div>
@@ -255,6 +300,25 @@ const v = (name: string) => old[name] ?? '';
         <div class="field">
           <label for="d-req">Yêu cầu & quyền lợi</label>
           <textarea id="d-req" name="requirements" placeholder="Kinh nghiệm, kỹ năng yêu cầu; lương thưởng, chế độ, quyền lợi…">{v('requirements')}</textarea>
+        </div>
+      </div>
+
+      <h2 class="form-section-title">Hình ảnh & file đính kèm</h2>
+      <div class="form-grid two">
+        <div class="field">
+          <label for="d-images">Ảnh cho tin tuyển dụng (tối đa 4 ảnh)</label>
+          <input id="d-images" name="images" type="file" accept=".jpg,.jpeg,.png,.webp" multiple />
+          <p class="hint">
+            Poster tuyển dụng, ảnh nơi làm việc… Chỉ nhận JPG, PNG, WebP — tối đa 5MB mỗi ảnh.
+            Không nhận GIF, SVG. Ảnh được tự động nén sang WebP và hiển thị trong bài đăng sau khi tin được duyệt.
+          </p>
+        </div>
+        <div class="field">
+          <label for="d-file">File đính kèm (CV mẫu / mẫu đơn ứng tuyển)</label>
+          <input id="d-file" name="attachment_file" type="file" accept=".pdf,.doc,.docx" />
+          <p class="hint">
+            Chỉ nhận 1 file PDF, DOC hoặc DOCX — tối đa 10MB. Ứng viên sẽ tải file này về từ trang tin tuyển dụng.
+          </p>
         </div>
       </div>
 

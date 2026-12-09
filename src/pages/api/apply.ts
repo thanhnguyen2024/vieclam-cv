@@ -5,6 +5,7 @@
 import type { APIRoute } from 'astro';
 import { env } from 'cloudflare:workers';
 import { isValidEmail, sanitizeFilename } from '../../lib/format';
+import { checkDocMagic } from '../../lib/attachments';
 import { honeypotTripped, verifyTurnstile } from '../../lib/turnstile';
 
 const MAX_CV_BYTES = 5 * 1024 * 1024;
@@ -14,23 +15,6 @@ function fail(slug: string, reason: string): Response {
     status: 303,
     headers: { Location: `/viec-lam/${slug}?apply=error&reason=${reason}#ung-tuyen` },
   });
-}
-
-function checkMagic(ext: string, bytes: Uint8Array): boolean {
-  if (ext === 'pdf') {
-    // "%PDF-"
-    return bytes.length >= 5 && bytes[0] === 0x25 && bytes[1] === 0x50 && bytes[2] === 0x44 && bytes[3] === 0x46 && bytes[4] === 0x2d;
-  }
-  if (ext === 'docx') {
-    // ZIP local file header "PK\x03\x04"
-    return bytes.length >= 4 && bytes[0] === 0x50 && bytes[1] === 0x4b && bytes[2] === 0x03 && bytes[3] === 0x04;
-  }
-  if (ext === 'doc') {
-    // OLE2 compound file: D0 CF 11 E0 A1 B1 1A E1
-    const ole = [0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1];
-    return bytes.length >= 8 && ole.every((b, i) => bytes[i] === b);
-  }
-  return false;
 }
 
 export const POST: APIRoute = async ({ request }) => {
@@ -78,7 +62,7 @@ export const POST: APIRoute = async ({ request }) => {
   if (!['pdf', 'doc', 'docx'].includes(ext)) return fail(slug, 'cv_type');
 
   const buffer = new Uint8Array(await cv.arrayBuffer());
-  if (!checkMagic(ext, buffer)) return fail(slug, 'cv_invalid');
+  if (!checkDocMagic(ext, buffer)) return fail(slug, 'cv_invalid');
 
   const key = `cv/${jobId}/${crypto.randomUUID()}-${sanitizeFilename(cv.name)}`;
   try {

@@ -5,7 +5,8 @@ import Layout from '../../layouts/Layout.astro';
 import AdminNav from '../../components/AdminNav.astro';
 import EmptyState from '../../components/EmptyState.astro';
 import { getAdmin } from '../../lib/auth';
-import { formatSalary, timeAgo } from '../../lib/format';
+import { getAttachmentsForJobs } from '../../lib/attachments';
+import { formatSalary, formatFileSize, timeAgo } from '../../lib/format';
 
 const admin = await getAdmin(Astro.request, env);
 if (!admin) return Astro.redirect('/admin/login');
@@ -50,6 +51,12 @@ const counts = await env.DB.prepare(
   `SELECT status, COUNT(*) AS n FROM jobs GROUP BY status`,
 ).all<{ status: string; n: number }>();
 const countBy = new Map(counts.results.map((r) => [r.status, r.n]));
+
+// Attachments per listed job, so moderation sees exactly what will go public.
+const attachmentsByJob = await getAttachmentsForJobs(
+  env.DB,
+  jobs.map((j) => j.id),
+);
 ---
 
 <Layout title="Quản lý tin | Quản trị ViệcLàm.cv" robots="noindex,nofollow">
@@ -87,7 +94,11 @@ const countBy = new Map(counts.results.map((r) => [r.status, r.n]));
               </tr>
             </thead>
             <tbody>
-              {jobs.map((j) => (
+              {jobs.map((j) => {
+                const atts = attachmentsByJob.get(j.id) ?? [];
+                const imgs = atts.filter((a) => a.kind === 'image');
+                const files = atts.filter((a) => a.kind === 'file');
+                return (
                 <tr>
                   <td>
                     {j.status === 'published' ? (
@@ -95,6 +106,25 @@ const countBy = new Map(counts.results.map((r) => [r.status, r.n]));
                     ) : (
                       j.title
                     )}
+                    {atts.length > 0 && (
+                      <div class="cell-sub">
+                        Đính kèm: {imgs.length} ảnh{files.length > 0 ? ` · ${files.length} file` : ''}
+                      </div>
+                    )}
+                    {imgs.length > 0 && (
+                      <div class="admin-thumbs">
+                        {imgs.map((a) => (
+                          <a href={`/media/${a.r2_key}`} target="_blank" rel="noopener" title={a.original_name}>
+                            <img src={`/media/${a.r2_key}`} alt={a.original_name} loading="lazy" width="44" height="44" />
+                          </a>
+                        ))}
+                      </div>
+                    )}
+                    {files.map((a) => (
+                      <div class="cell-sub">
+                        File: <a href={`/tai-file/${a.id}`}>{a.original_name}</a> ({formatFileSize(a.size_bytes)})
+                      </div>
+                    ))}
                   </td>
                   <td>
                     {j.company_name}
@@ -135,7 +165,8 @@ const countBy = new Map(counts.results.map((r) => [r.status, r.n]));
                     </div>
                   </td>
                 </tr>
-              ))}
+                );
+              })}
             </tbody>
           </table>
         </div>

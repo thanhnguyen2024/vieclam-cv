@@ -5,8 +5,10 @@ import Layout from '../../layouts/Layout.astro';
 import JobCard from '../../components/JobCard.astro';
 import Icon from '../../components/Icon.astro';
 import { getJobBySlug, relatedJobs } from '../../lib/db';
+import { getJobAttachments } from '../../lib/attachments';
 import {
   formatSalary,
+  formatFileSize,
   employmentTypeLabel,
   timeAgo,
   textToHtml,
@@ -22,6 +24,9 @@ if (!job) {
 }
 
 const related = await relatedJobs(env.DB, job, 4);
+const attachments = await getJobAttachments(env.DB, job.id);
+const jobImages = attachments.filter((a) => a.kind === 'image');
+const jobFile = attachments.find((a) => a.kind === 'file') ?? null;
 const sp = Astro.url.searchParams;
 const applyState = sp.get('apply');
 const applyReason = sp.get('reason') ?? '';
@@ -139,6 +144,22 @@ const tsOn = turnstileEnabled(env);
             )
           }
           {
+            jobImages.length > 0 && (
+              <div class="job-media-list">
+                {jobImages.map((img, i) => (
+                  <figure class="job-media">
+                    <img
+                      src={`/media/${img.r2_key}`}
+                      alt={`${job.title} — ảnh ${i + 1}`}
+                      loading="lazy"
+                      decoding="async"
+                    />
+                  </figure>
+                ))}
+              </div>
+            )
+          }
+          {
             job.requirements && (
               <>
                 <h2>Yêu cầu & quyền lợi</h2>
@@ -147,6 +168,22 @@ const tsOn = turnstileEnabled(env);
             )
           }
           {!job.description && !job.requirements && <p>Nhà tuyển dụng chưa cung cấp mô tả chi tiết.</p>}
+          {
+            jobFile && (
+              <div class="download-card">
+                <span class="download-icon">
+                  <Icon name="download" />
+                </span>
+                <span class="download-meta">
+                  <span class="download-name">{jobFile.original_name}</span>
+                  <span class="download-size">{formatFileSize(jobFile.size_bytes)} — file do nhà tuyển dụng đính kèm</span>
+                </span>
+                <a class="btn secondary small" href={`/tai-file/${jobFile.id}`} download>
+                  Tải xuống
+                </a>
+              </div>
+            )
+          }
         </div>
 
         <aside class="company-box" aria-label="Thông tin công ty">

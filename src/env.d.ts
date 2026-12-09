@@ -14,6 +14,8 @@ declare namespace Cloudflare {
     BUCKET: R2Bucket;
     /** KV namespace — listing cache and view counters */
     CACHE: KVNamespace;
+    /** Cloudflare Images binding — decode/validate + re-encode job images to WebP. */
+    IMAGES: ImagesBinding;
     /** Optional secret for signing admin session cookies (wrangler secret). */
     SESSION_SECRET?: string;
     /** Optional Cloudflare Turnstile keys (wired by the founder later). */

@@ -145,6 +145,14 @@ export function sanitizeFilename(name: string): string {
   return cleaned || 'cv';
 }
 
+/** Human file size: 512 → "512 B", 204800 → "200 KB", 5242880 → "5 MB". */
+export function formatFileSize(bytes: number): string {
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${Math.round(bytes / 1024)} KB`;
+  const mb = bytes / (1024 * 1024);
+  return `${trimNum(mb)} MB`;
+}
+
 export function isValidEmail(s: string): boolean {
   return /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(s);
 }

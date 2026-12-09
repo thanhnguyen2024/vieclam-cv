@@ -491,6 +491,60 @@ a:hover { text-decoration: underline; }
 body.has-sticky-apply { padding-bottom: 84px; }
 @media (min-width: 768px) { body.has-sticky-apply { padding-bottom: 0; } }
 
+/* ---------- Job attachments (images + downloadable file) ---------- */
+.job-media-list { display: grid; gap: 16px; margin: 16px 0; }
+.job-media {
+  /* Reserved aspect-ratio frame: the layout never shifts when images load,
+     and tall posters letterbox instead of stretching the page. */
+  margin: 0;
+  aspect-ratio: 4 / 3;
+  max-height: 560px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+}
+.job-media img {
+  display: block;
+  max-width: 100%;
+  max-height: 100%;
+  width: auto;
+  height: auto;
+  object-fit: contain;
+  margin: 0 auto;
+}
+.download-card {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 24px;
+  padding: 16px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+.download-icon {
+  flex: 0 0 44px;
+  width: 44px;
+  height: 44px;
+  border-radius: var(--radius-sm);
+  background: var(--brand-soft);
+  color: var(--brand-hover);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.download-meta { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.download-name { font-weight: 700; font-size: 14px; overflow-wrap: anywhere; }
+.download-size { color: var(--muted); font-size: 13px; }
+.download-card .btn { flex: 0 0 auto; }
+.admin-thumbs { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 8px; }
+.admin-thumbs a { display: inline-flex; border: 1px solid var(--border); border-radius: var(--radius-sm); overflow: hidden; }
+.admin-thumbs img { width: 44px; height: 44px; object-fit: cover; display: block; }
+
 /* ---------- Generic content pages ---------- */
 .content-card {
   background: var(--card);
