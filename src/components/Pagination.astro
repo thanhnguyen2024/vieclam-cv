@@ -1,0 +1,34 @@
+---
+// Pagination links that preserve the current query string.
+interface Props {
+  page: number;
+  totalPages: number;
+}
+const { page, totalPages } = Astro.props;
+const params = new URLSearchParams(Astro.url.searchParams);
+function hrefFor(p: number): string {
+  const q = new URLSearchParams(params);
+  if (p <= 1) q.delete('page');
+  else q.set('page', String(p));
+  const s = q.toString();
+  return s ? `${Astro.url.pathname}?${s}` : Astro.url.pathname;
+}
+const windowPages: number[] = [];
+for (let p = Math.max(1, page - 2); p <= Math.min(totalPages, page + 2); p++) windowPages.push(p);
+---
+
+{
+  totalPages > 1 && (
+    <nav class="pagination" aria-label="Phân trang">
+      {page > 1 && <a href={hrefFor(page - 1)} rel="prev">← Trước</a>}
+      {windowPages.map((p) =>
+        p === page ? (
+          <span class="current" aria-current="page">{p}</span>
+        ) : (
+          <a href={hrefFor(p)}>{p}</a>
+        ),
+      )}
+      {page < totalPages && <a href={hrefFor(page + 1)} rel="next">Sau →</a>}
+    </nav>
+  )
+}

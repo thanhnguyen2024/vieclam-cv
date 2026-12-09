@@ -1,0 +1,21 @@
+---
+// One inline-SVG icon set: 24×24 grid, stroke-width 2, round caps (Feather style).
+// Used sparingly: search, map-pin, clock, bookmark, building, briefcase, download, check.
+interface Props {
+  name: 'search' | 'map-pin' | 'clock' | 'bookmark' | 'building' | 'briefcase' | 'download' | 'check';
+  class?: string;
+}
+const { name, class: cls = 'icon' } = Astro.props;
+const PATHS: Record<string, string> = {
+  search: '<circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>',
+  'map-pin': '<path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/>',
+  clock: '<circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/>',
+  bookmark: '<path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/>',
+  building: '<path d="M3 21h18"/><path d="M5 21V8l7-5 7 5v13"/><path d="M9 21v-6h6v6"/>',
+  briefcase: '<rect x="2" y="7" width="20" height="14" rx="2"/><path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"/>',
+  download: '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/>',
+  check: '<polyline points="20 6 9 17 4 12"/>',
+};
+---
+
+<svg class={cls} viewBox="0 0 24 24" aria-hidden="true" set:html={PATHS[name]} />

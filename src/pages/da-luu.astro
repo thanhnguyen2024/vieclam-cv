@@ -1,0 +1,125 @@
+---
+// /da-luu — saved jobs, rendered client-side from localStorage `vl_saved`.
+// The root reserves its height (CSS min-height + skeleton cards) so the
+// client render never shifts the page layout.
+import Layout from '../layouts/Layout.astro';
+---
+
+<Layout
+  title="Việc đã lưu | ViệcLàm.cv"
+  description="Danh sách việc làm bạn đã lưu trên ViệcLàm.cv."
+  robots="noindex,follow"
+>
+  <div class="container">
+    <div class="page-head">
+      <h1>Việc đã lưu</h1>
+      <p>Các tin bạn đã bấm “Lưu tin” — lưu ngay trên trình duyệt này, không cần tài khoản.</p>
+    </div>
+
+    <div id="saved-root" aria-live="polite">
+      <div class="skeleton-list" aria-hidden="true">
+        <div class="skeleton-card">
+          <div class="skeleton-block skeleton-logo"></div>
+          <div class="skeleton-lines">
+            <div class="skeleton-block skeleton-line"></div>
+            <div class="skeleton-block skeleton-line short"></div>
+          </div>
+        </div>
+        <div class="skeleton-card">
+          <div class="skeleton-block skeleton-logo"></div>
+          <div class="skeleton-lines">
+            <div class="skeleton-block skeleton-line"></div>
+            <div class="skeleton-block skeleton-line short"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script is:inline>
+    (function () {
+      var root = document.getElementById('saved-root');
+      var SVG_PIN =
+        '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>';
+      var SVG_CLOCK =
+        '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>';
+      var SVG_BOOKMARK =
+        '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></svg>';
+      var SVG_BRIEFCASE =
+        '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="7" width="20" height="14" rx="2"/><path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"/></svg>';
+
+      function esc(s) {
+        return String(s == null ? '' : s)
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;');
+      }
+      function readSaved() {
+        try {
+          var v = JSON.parse(localStorage.getItem('vl_saved') || '[]');
+          return Array.isArray(v) ? v : [];
+        } catch (e) {
+          return [];
+        }
+      }
+      function emptyState() {
+        root.innerHTML =
+          '<div class="empty"><div class="empty-icon">' + SVG_BRIEFCASE + '</div>' +
+          '<strong>Bạn chưa lưu tin nào</strong>' +
+          'Bấm biểu tượng đánh dấu trên tin tuyển dụng để lưu lại xem sau.' +
+          '<div class="empty-action"><a class="btn" href="/viec-lam">Tìm việc ngay</a></div></div>';
+      }
+      function render() {
+        var slugs = readSaved();
+        if (!slugs.length) {
+          emptyState();
+          return;
+        }
+        fetch('/api/jobs?slugs=' + encodeURIComponent(slugs.join(',')))
+          .then(function (r) {
+            return r.json();
+          })
+          .then(function (data) {
+            var jobs = (data && data.jobs) || [];
+            if (!jobs.length) {
+              emptyState();
+              return;
+            }
+            var html = '<div class="job-list">';
+            jobs.forEach(function (j) {
+              var initial = esc((j.company_name || 'C').trim().charAt(0).toUpperCase());
+              html +=
+                '<article class="job-card-wrap">' +
+                '<a class="job-card" href="' + esc(j.url) + '">' +
+                '<span class="job-logo" aria-hidden="true">' + initial + '</span>' +
+                '<span class="job-main">' +
+                '<h3>' + esc(j.title) + '</h3>' +
+                '<div class="company">' + esc(j.company_name) + '</div>' +
+                (j.location_name
+                  ? '<div class="meta">' + SVG_PIN + '<span>' + esc(j.location_name) +
+                    (j.category_name ? ' · ' + esc(j.category_name) : '') + '</span></div>'
+                  : '') +
+                '<div class="salary">' + esc(j.salary) + '</div>' +
+                '<div class="card-foot"><span class="chip">' + esc(j.employment_label) + '</span>' +
+                '<span class="time-ago">' + SVG_CLOCK + esc(j.time_ago) + '</span></div>' +
+                '</span></a>' +
+                '<button type="button" class="save-btn is-saved" data-save-slug="' + esc(j.slug) +
+                '" aria-pressed="true" aria-label="Bỏ lưu tin: ' + esc(j.title) + '" title="Bỏ lưu">' +
+                SVG_BOOKMARK +
+                '</button></article>';
+            });
+            html += '</div>';
+            root.innerHTML = html;
+          })
+          .catch(function () {
+            root.innerHTML =
+              '<div class="empty"><div class="empty-icon">' + SVG_BRIEFCASE + '</div>' +
+              '<strong>Không tải được danh sách</strong>Vui lòng thử tải lại trang.</div>';
+          });
+      }
+      document.addEventListener('vl-saved-changed', render);
+      render();
+    })();
+  </script>
+</Layout>

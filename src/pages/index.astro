@@ -1,27 +1,104 @@
 ---
-// vieclam.cv — placeholder home page (MVP foundation scaffold).
-// Rendered server-side via the Cloudflare adapter; real job listings,
-// search and filters arrive in milestone M2 of the plan.
-const now = new Date();
+// vieclam.cv — home: hero search, category grid, latest jobs, top provinces.
+import { env } from 'cloudflare:workers';
+import Layout from '../layouts/Layout.astro';
+import JobCard from '../components/JobCard.astro';
+import EmptyState from '../components/EmptyState.astro';
+import { getCategories, getLocations, latestJobs, publishedCount } from '../lib/db';
+
+const db = env.DB;
+const [categories, locations, latest, totalPublished] = await Promise.all([
+  getCategories(db),
+  getLocations(db),
+  latestJobs(db, 12),
+  publishedCount(db),
+]);
+const topProvinces = [...locations].sort((a, b) => (b.job_count ?? 0) - (a.job_count ?? 0)).slice(0, 12);
 ---
 
-<html lang="vi">
-	<head>
-		<meta charset="utf-8" />
-		<link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-		<meta name="viewport" content="width=device-width" />
-		<meta name="generator" content={Astro.generator} />
-		<meta
-			name="description"
-			content="ViệcLàm.cv — Tìm việc nhanh, đúng việc thật. Trang đang được khởi tạo."
-		/>
-		<title>ViệcLàm.cv — Tìm việc nhanh, đúng việc thật</title>
-	</head>
-	<body>
-		<main>
-			<h1>ViệcLàm.cv</h1>
-			<p>Tìm việc nhanh, đúng việc thật.</p>
-			<p>Trang đang được khởi tạo. Thời gian máy chủ: {now.toISOString()}</p>
-		</main>
-	</body>
-</html>
+<Layout title="ViệcLàm.cv — Tìm việc nhanh, đúng việc thật">
+  <section class="hero">
+    <div class="container">
+      <h1>Tìm việc nhanh, đúng việc thật</h1>
+      <p class="tagline">
+        {totalPublished > 0
+          ? `${totalPublished} việc làm đang tuyển trên toàn quốc. Ứng tuyển ngay, không cần tài khoản.`
+          : 'Việc làm mới trên toàn quốc. Ứng tuyển ngay, không cần tài khoản.'}
+      </p>
+      <form class="search-form" method="get" action="/viec-lam" role="search" aria-label="Tìm việc làm">
+        <div class="field">
+          <label for="q">Từ khóa</label>
+          <input id="q" name="q" type="search" placeholder="Ví dụ: kế toán, bán hàng, lái xe…" autocomplete="off" />
+        </div>
+        <div class="field">
+          <label for="nganh">Ngành nghề</label>
+          <select id="nganh" name="nganh">
+            <option value="">Tất cả ngành</option>
+            {categories.map((c) => <option value={c.slug}>{c.name}</option>)}
+          </select>
+        </div>
+        <div class="field">
+          <label for="tinh">Tỉnh / thành phố</label>
+          <select id="tinh" name="tinh">
+            <option value="">Tất cả tỉnh thành</option>
+            {locations.map((l) => <option value={l.slug}>{l.name}</option>)}
+          </select>
+        </div>
+        <button class="btn" type="submit">Tìm việc</button>
+      </form>
+    </div>
+  </section>
+
+  <div class="container">
+    <section class="section" aria-labelledby="h-cats">
+      <h2 id="h-cats">Việc làm theo ngành nghề</h2>
+      <p class="section-sub">Chọn ngành để xem các tin đang tuyển.</p>
+      <div class="grid-cats">
+        {
+          categories.map((c) => (
+            <a class="cat-card" href={`/nganh/${c.slug}`}>
+              <span class="cat-name">{c.name}</span>
+              <span class="cat-count">{c.job_count ?? 0} việc đang tuyển</span>
+            </a>
+          ))
+        }
+      </div>
+    </section>
+
+    <section class="section" aria-labelledby="h-latest">
+      <h2 id="h-latest">Việc làm mới nhất</h2>
+      <p class="section-sub">Các tin tuyển dụng vừa được duyệt đăng.</p>
+      {
+        latest.length > 0 ? (
+          <div class="job-list">
+            {latest.map((job) => (
+              <JobCard job={job} />
+            ))}
+          </div>
+        ) : (
+          <EmptyState
+            title="Chưa có tin tuyển dụng nào được đăng"
+            text="Nhà tuyển dụng có thể đăng tin miễn phí — tin sẽ hiển thị sau khi được duyệt."
+          >
+            <a class="btn" href="/dang-tin">Đăng tin miễn phí</a>
+          </EmptyState>
+        )
+      }
+      {
+        latest.length > 0 && (
+          <p class="section-actions">
+            <a class="btn secondary" href="/viec-lam">Xem tất cả việc làm</a>
+          </p>
+        )
+      }
+    </section>
+
+    <section class="section" aria-labelledby="h-provinces">
+      <h2 id="h-provinces">Việc làm theo tỉnh thành</h2>
+      <p class="section-sub">Tìm việc gần nơi bạn sống.</p>
+      <div class="province-links">
+        {topProvinces.map((l) => <a href={`/tinh/${l.slug}`}>Việc làm tại {l.name}</a>)}
+      </div>
+    </section>
+  </div>
+</Layout>

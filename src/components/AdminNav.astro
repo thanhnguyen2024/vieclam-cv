@@ -1,0 +1,16 @@
+---
+interface Props {
+  active: 'dashboard' | 'jobs' | 'applications';
+  adminName: string;
+}
+const { active, adminName } = Astro.props;
+---
+
+<p class="admin-greeting">
+  Xin chào, <strong>{adminName}</strong> · <a href="/admin/logout">Đăng xuất</a>
+</p>
+<nav class="admin-nav" aria-label="Quản trị">
+  <a href="/admin" class={active === 'dashboard' ? 'active' : undefined}>Tổng quan</a>
+  <a href="/admin/jobs?status=pending" class={active === 'jobs' ? 'active' : undefined}>Quản lý tin</a>
+  <a href="/admin/applications" class={active === 'applications' ? 'active' : undefined}>Hồ sơ ứng tuyển</a>
+</nav>

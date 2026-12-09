@@ -1,0 +1,59 @@
+---
+// /admin — dashboard counts.
+import { env } from 'cloudflare:workers';
+import Layout from '../../layouts/Layout.astro';
+import AdminNav from '../../components/AdminNav.astro';
+import { getAdmin } from '../../lib/auth';
+
+const admin = await getAdmin(Astro.request, env);
+if (!admin) return Astro.redirect('/admin/login');
+
+const db = env.DB;
+async function count(sql: string): Promise<number> {
+  const row = await db.prepare(sql).first<{ n: number }>();
+  return row?.n ?? 0;
+}
+const [pendingJobs, publishedJobs, hiddenJobs, newApps, totalApps, totalJobs] = await Promise.all([
+  count(`SELECT COUNT(*) AS n FROM jobs WHERE status = 'pending'`),
+  count(`SELECT COUNT(*) AS n FROM jobs WHERE status = 'published'`),
+  count(`SELECT COUNT(*) AS n FROM jobs WHERE status = 'hidden'`),
+  count(`SELECT COUNT(*) AS n FROM applications WHERE status = 'new'`),
+  count(`SELECT COUNT(*) AS n FROM applications`),
+  count(`SELECT COUNT(*) AS n FROM jobs`),
+]);
+---
+
+<Layout title="Quản trị | ViệcLàm.cv" robots="noindex,nofollow">
+  <div class="container">
+    <AdminNav active="dashboard" adminName={admin.display_name ?? admin.username} />
+    <h1 class="admin-h1">Tổng quan</h1>
+    <div class="stat-grid">
+      <div class="stat-card">
+        <div class="num">{pendingJobs}</div>
+        <div class="lbl">Tin chờ duyệt</div>
+        <p><a href="/admin/jobs?status=pending">Đi tới hàng chờ →</a></p>
+      </div>
+      <div class="stat-card">
+        <div class="num">{publishedJobs}</div>
+        <div class="lbl">Tin đang hiển thị</div>
+      </div>
+      <div class="stat-card">
+        <div class="num">{newApps}</div>
+        <div class="lbl">Hồ sơ ứng tuyển mới</div>
+        <p><a href="/admin/applications">Xem hồ sơ →</a></p>
+      </div>
+      <div class="stat-card">
+        <div class="num">{totalApps}</div>
+        <div class="lbl">Tổng số hồ sơ</div>
+      </div>
+      <div class="stat-card">
+        <div class="num">{totalJobs}</div>
+        <div class="lbl">Tổng số tin (mọi trạng thái)</div>
+      </div>
+      <div class="stat-card">
+        <div class="num">{hiddenJobs}</div>
+        <div class="lbl">Tin đang ẩn</div>
+      </div>
+    </div>
+  </div>
+</Layout>

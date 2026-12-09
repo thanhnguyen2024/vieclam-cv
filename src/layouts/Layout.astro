@@ -1,0 +1,126 @@
+---
+// vieclam.cv — shared layout: header/nav, footer, SEO head, saved-jobs script.
+import '../styles/global.css';
+
+interface Props {
+  title: string;
+  description?: string;
+  /** Path beginning with "/" — used for canonical + OG URL. Defaults to current path. */
+  canonicalPath?: string;
+  /** e.g. "noindex,follow" for thin taxonomy pages and private pages. */
+  robots?: string;
+  bodyClass?: string;
+}
+
+const { title, description, canonicalPath, robots, bodyClass } = Astro.props;
+const site = 'https://vieclam.cv';
+const canonical = new URL(canonicalPath ?? Astro.url.pathname, site).toString();
+const desc =
+  description ??
+  'ViệcLàm.cv — Tìm việc nhanh, đúng việc thật. Việc làm mới mỗi ngày trên toàn quốc: đăng tin miễn phí, ứng tuyển nhanh không cần tài khoản.';
+---
+
+<!doctype html>
+<html lang="vi">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <title>{title}</title>
+    <meta name="description" content={desc} />
+    <link rel="canonical" href={canonical} />
+    {robots && <meta name="robots" content={robots} />}
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="ViệcLàm.cv" />
+    <meta property="og:title" content={title} />
+    <meta property="og:description" content={desc} />
+    <meta property="og:url" content={canonical} />
+    <meta property="og:locale" content="vi_VN" />
+    <meta name="twitter:card" content="summary" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    {/* Preload the two critical weights (400 body / 700 headings) in the
+        vietnamese + latin subsets so text paints in the real font — no swap shift. */}
+    <link rel="preload" as="font" type="font/woff2" crossorigin href="https://fonts.gstatic.com/s/bevietnampro/v12/QdVPSTAyLFyeg_IDWvOJmVES_Hw4BXoKZA.woff2" />
+    <link rel="preload" as="font" type="font/woff2" crossorigin href="https://fonts.gstatic.com/s/bevietnampro/v12/QdVPSTAyLFyeg_IDWvOJmVES_Hw3BXo.woff2" />
+    <link rel="preload" as="font" type="font/woff2" crossorigin href="https://fonts.gstatic.com/s/bevietnampro/v12/QdVMSTAyLFyeg_IDWvOJmVES_HSMIG86Rb0bcw.woff2" />
+    <link rel="preload" as="font" type="font/woff2" crossorigin href="https://fonts.gstatic.com/s/bevietnampro/v12/QdVMSTAyLFyeg_IDWvOJmVES_HSMIG81Rb0.woff2" />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&display=swap"
+      rel="stylesheet"
+    />
+    <slot name="head" />
+  </head>
+  <body class={bodyClass}>
+    <header class="site-header">
+      <div class="container header-inner">
+        <a class="logo" href="/" aria-label="ViệcLàm.cv — trang chủ">ViệcLàm<span class="tld">.cv</span></a>
+        <nav class="main-nav" aria-label="Điều hướng chính">
+          <a href="/viec-lam">Tìm việc</a>
+          <a href="/da-luu">Đã lưu</a>
+          <a class="cta" href="/dang-tin">Đăng tin</a>
+        </nav>
+      </div>
+    </header>
+
+    <main>
+      <slot />
+    </main>
+
+    <footer class="site-footer">
+      <div class="container">
+        <a class="logo" href="/">ViệcLàm<span class="tld">.cv</span></a>
+        <p>Tìm việc nhanh, đúng việc thật. Nền tảng việc làm cho người Việt — đăng tin miễn phí, ứng tuyển không cần tài khoản.</p>
+        <p>
+          <a href="/viec-lam">Tất cả việc làm</a> · <a href="/dang-tin">Đăng tin tuyển dụng</a> ·{' '}
+          <a href="/da-luu">Việc đã lưu</a> · <a href="/feed.xml">RSS tin mới</a>
+        </p>
+        <p>© {new Date().getFullYear()} ViệcLàm.cv</p>
+      </div>
+    </footer>
+
+    <script is:inline>
+      // Saved jobs (localStorage `vl_saved`: array of job slugs) — Bordful pattern.
+      (function () {
+        var KEY = 'vl_saved';
+        function read() {
+          try {
+            var v = JSON.parse(localStorage.getItem(KEY) || '[]');
+            return Array.isArray(v) ? v : [];
+          } catch (e) {
+            return [];
+          }
+        }
+        function write(list) {
+          localStorage.setItem(KEY, JSON.stringify(list));
+        }
+        function paint() {
+          var saved = read();
+          document.querySelectorAll('[data-save-slug]').forEach(function (btn) {
+            var on = saved.indexOf(btn.getAttribute('data-save-slug')) !== -1;
+            btn.classList.toggle('is-saved', on);
+            btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+            var lbl = btn.querySelector('[data-save-label]');
+            if (lbl) lbl.textContent = on ? 'Đã lưu' : 'Lưu tin';
+          });
+        }
+        document.addEventListener('click', function (ev) {
+          var btn = ev.target.closest('[data-save-slug]');
+          if (!btn) return;
+          ev.preventDefault();
+          ev.stopPropagation();
+          var slug = btn.getAttribute('data-save-slug');
+          var saved = read();
+          var i = saved.indexOf(slug);
+          if (i === -1) saved.push(slug);
+          else saved.splice(i, 1);
+          write(saved);
+          paint();
+          document.dispatchEvent(new CustomEvent('vl-saved-changed'));
+        });
+        paint();
+        document.addEventListener('astro:page-load', paint);
+      })();
+    </script>
+  </body>
+</html>

@@ -1,0 +1,59 @@
+---
+// /admin/login — admin sign-in against admin_users (PBKDF2 hashes).
+import { env } from 'cloudflare:workers';
+import Layout from '../../layouts/Layout.astro';
+import { getAdmin, verifyPassword, createSessionValue, sessionCookieHeader, type AdminUser } from '../../lib/auth';
+
+if (await getAdmin(Astro.request, env)) {
+  return Astro.redirect('/admin');
+}
+
+let error = '';
+if (Astro.request.method === 'POST') {
+  const form = await Astro.request.formData();
+  const username = String(form.get('username') ?? '').trim();
+  const password = String(form.get('password') ?? '');
+  const admin = await env.DB.prepare(
+    'SELECT id, username, email, password_hash, display_name, is_active FROM admin_users WHERE username = ? AND is_active = 1',
+  )
+    .bind(username)
+    .first<AdminUser>();
+  if (admin && (await verifyPassword(password, admin.password_hash))) {
+    await env.DB.prepare('UPDATE admin_users SET last_login_at = CURRENT_TIMESTAMP WHERE id = ?')
+      .bind(admin.id)
+      .run();
+    const value = await createSessionValue(env, admin);
+    return new Response(null, {
+      status: 303,
+      headers: { Location: '/admin', 'Set-Cookie': sessionCookieHeader(value) },
+    });
+  }
+  error = 'Tên đăng nhập hoặc mật khẩu không đúng.';
+}
+---
+
+<Layout title="Đăng nhập quản trị | ViệcLàm.cv" robots="noindex,nofollow">
+  <div class="container">
+    <div class="login-wrap">
+      <div class="content-card">
+        <h1>Đăng nhập quản trị</h1>
+        {error && <div class="alert error" role="alert">{error}</div>}
+        <form method="post" action="/admin/login">
+          <div class="form-grid">
+            <div class="field">
+              <label for="l-user">Tên đăng nhập</label>
+              <input id="l-user" name="username" type="text" required autocomplete="username" />
+            </div>
+            <div class="field">
+              <label for="l-pass">Mật khẩu</label>
+              <input id="l-pass" name="password" type="password" required autocomplete="current-password" />
+            </div>
+          </div>
+          <div class="form-actions">
+            <button class="btn block" type="submit">Đăng nhập</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+</Layout>

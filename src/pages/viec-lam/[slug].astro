@@ -1,0 +1,261 @@
+---
+// /viec-lam/[slug] — job detail (published only) + JobPosting JSON-LD + apply form.
+import { env } from 'cloudflare:workers';
+import Layout from '../../layouts/Layout.astro';
+import JobCard from '../../components/JobCard.astro';
+import Icon from '../../components/Icon.astro';
+import { getJobBySlug, relatedJobs } from '../../lib/db';
+import {
+  formatSalary,
+  employmentTypeLabel,
+  timeAgo,
+  textToHtml,
+  dbTimeToIso,
+  excerpt,
+} from '../../lib/format';
+import { turnstileEnabled } from '../../lib/turnstile';
+
+const { slug } = Astro.params;
+const job = slug ? await getJobBySlug(env.DB, slug) : null;
+if (!job) {
+  return new Response(null, { status: 404 });
+}
+
+const related = await relatedJobs(env.DB, job, 4);
+const sp = Astro.url.searchParams;
+const applyState = sp.get('apply');
+const applyReason = sp.get('reason') ?? '';
+
+const APPLY_ERRORS: Record<string, string> = {
+  missing: 'Vui lòng nhập họ tên và ít nhất một thông tin liên hệ (số điện thoại hoặc email).',
+  email: 'Địa chỉ email chưa đúng định dạng, vui lòng kiểm tra lại.',
+  cv_required: 'Vui lòng đính kèm file CV.',
+  cv_type: 'CV chỉ chấp nhận file PDF, DOC hoặc DOCX.',
+  cv_size: 'File CV tối đa 5MB, vui lòng chọn file nhỏ hơn.',
+  cv_invalid: 'File CV không đúng định dạng nội dung, vui lòng kiểm tra lại file.',
+  job: 'Tin tuyển dụng không còn nhận hồ sơ.',
+  bot: 'Không xác minh được bạn là người thật, vui lòng thử lại.',
+  server: 'Có lỗi xảy ra, vui lòng thử lại sau ít phút.',
+};
+
+const jsonLd: Record<string, unknown> = {
+  '@context': 'https://schema.org',
+  '@type': 'JobPosting',
+  title: job.title,
+  description: excerpt(`${job.description ?? ''} ${job.requirements ?? ''}`, 5000) || job.title,
+  datePosted: dbTimeToIso(job.created_at),
+  employmentType: job.employment_type,
+  hiringOrganization: {
+    '@type': 'Organization',
+    name: job.company_name,
+    ...(job.company_website ? { sameAs: job.company_website } : {}),
+  },
+  jobLocation: {
+    '@type': 'Place',
+    address: {
+      '@type': 'PostalAddress',
+      addressLocality: job.location_name ?? '',
+      addressCountry: 'VN',
+    },
+  },
+  directApply: true,
+};
+if (job.deadline) jsonLd.validThrough = `${job.deadline}T23:59:59+07:00`;
+if (
+  job.salary_type === 'month' &&
+  job.salary_currency === 'VND' &&
+  (job.salary_min != null || job.salary_max != null)
+) {
+  jsonLd.baseSalary = {
+    '@type': 'MonetaryAmount',
+    currency: 'VND',
+    value: {
+      '@type': 'QuantitativeValue',
+      ...(job.salary_min != null ? { minValue: job.salary_min } : {}),
+      ...(job.salary_max != null ? { maxValue: job.salary_max } : {}),
+      unitText: 'MONTH',
+    },
+  };
+}
+
+const title = `${job.title} — ${job.company_name} | ViệcLàm.cv`;
+const description = excerpt(
+  `${job.title} tại ${job.company_name}${job.location_name ? `, ${job.location_name}` : ''}. Lương: ${formatSalary(job)}. ${job.description ?? ''}`,
+  160,
+);
+const tsOn = turnstileEnabled(env);
+---
+
+<Layout title={title} description={description} bodyClass="has-sticky-apply">
+  <script slot="head" type="application/ld+json" set:html={JSON.stringify(jsonLd)} />
+  {tsOn && <script slot="head" src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>}
+
+  <div class="container">
+    <article class="detail-card">
+      <h1>{job.title}</h1>
+      <div class="detail-company">
+        {job.company_name}
+        {job.company_is_verified === 1 && <span class="badge-verified">Đã xác thực</span>}
+      </div>
+      <p class="detail-meta">
+        {
+          job.location_name && (
+            <span class="meta-item">
+              <Icon name="map-pin" />
+              {job.location_name}
+            </span>
+          )
+        }
+        {job.category_name && <span class="meta-item">{job.category_name}</span>}
+        <span class="meta-item">
+          <Icon name="clock" />
+          Đăng {timeAgo(job.created_at)}
+        </span>
+        {job.deadline && <span class="meta-item">Hạn nộp: {job.deadline.split('-').reverse().join('/')}</span>}
+      </p>
+      <p class="detail-salary">{formatSalary(job)}</p>
+      <div class="detail-actions">
+        <span class="chip">{employmentTypeLabel(job.employment_type)}</span>
+        <button
+          type="button"
+          class="save-btn inline"
+          data-save-slug={job.slug}
+          aria-pressed="false"
+          aria-label={`Lưu tin: ${job.title}`}
+        >
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></svg>
+          <span data-save-label>Lưu tin</span>
+        </button>
+      </div>
+
+      <div class="detail-grid">
+        <div class="detail-body">
+          {
+            job.description && (
+              <>
+                <h2>Mô tả công việc</h2>
+                <Fragment set:html={textToHtml(job.description)} />
+              </>
+            )
+          }
+          {
+            job.requirements && (
+              <>
+                <h2>Yêu cầu & quyền lợi</h2>
+                <Fragment set:html={textToHtml(job.requirements)} />
+              </>
+            )
+          }
+          {!job.description && !job.requirements && <p>Nhà tuyển dụng chưa cung cấp mô tả chi tiết.</p>}
+        </div>
+
+        <aside class="company-box" aria-label="Thông tin công ty">
+          <h2>Về công ty</h2>
+          <p class="cname">
+            {job.company_name}
+            {job.company_is_verified === 1 && <span class="badge-verified">Đã xác thực</span>}
+          </p>
+          {job.company_address && <p>Địa chỉ: {job.company_address}</p>}
+          {job.location_name && <p>Khu vực: {job.location_name}</p>}
+          {
+            job.company_website && (
+              <p>
+                Website:{' '}
+                <a href={job.company_website} rel="nofollow noopener" target="_blank">
+                  {job.company_website.replace(/^https?:\/\//, '')}
+                </a>
+              </p>
+            )
+          }
+          <p>Ứng tuyển trực tiếp qua form bên dưới — hồ sơ được gửi thẳng tới nhà tuyển dụng qua hệ thống ViệcLàm.cv.</p>
+        </aside>
+      </div>
+
+      <section class="apply-box" id="ung-tuyen" aria-labelledby="apply-h">
+        <h2 id="apply-h">Ứng tuyển vị trí này</h2>
+        <p class="sub">Điền thông tin và đính kèm CV — không cần tạo tài khoản.</p>
+
+        {
+          applyState === 'ok' && (
+            <div class="alert success" role="status">
+              <strong>Đã gửi hồ sơ thành công!</strong> Nhà tuyển dụng sẽ liên hệ với bạn khi hồ sơ phù hợp.
+            </div>
+          )
+        }
+        {
+          applyState === 'error' && (
+            <div class="alert error" role="alert">
+              {APPLY_ERRORS[applyReason] ?? APPLY_ERRORS.server}
+            </div>
+          )
+        }
+
+        <form method="post" action="/api/apply" enctype="multipart/form-data">
+          <input type="hidden" name="job_id" value={job.id} />
+          <input type="hidden" name="job_slug" value={job.slug} />
+          <div class="hp-field" aria-hidden="true">
+            <label>Không điền vào ô này<input type="text" name="vl_hp" tabindex="-1" autocomplete="off" /></label>
+          </div>
+          <div class="form-grid two">
+            <div class="field">
+              <label for="a-name">Họ và tên <span class="req">*</span></label>
+              <input id="a-name" name="full_name" type="text" required autocomplete="name" placeholder="Nguyễn Văn A" />
+            </div>
+            <div class="field">
+              <label for="a-phone">Số điện thoại</label>
+              <input id="a-phone" name="phone" type="tel" autocomplete="tel" placeholder="09xx xxx xxx" />
+            </div>
+            <div class="field">
+              <label for="a-email">Email</label>
+              <input id="a-email" name="email" type="email" autocomplete="email" placeholder="ban@example.com" />
+            </div>
+            <div class="field">
+              <label for="a-cv">File CV (PDF, DOC, DOCX — tối đa 5MB) <span class="req">*</span></label>
+              <input id="a-cv" name="cv" type="file" accept=".pdf,.doc,.docx" required />
+            </div>
+          </div>
+          <div class="form-grid spaced">
+            <div class="field">
+              <label for="a-cover">Thư giới thiệu (không bắt buộc)</label>
+              <textarea id="a-cover" class="short" name="cover_letter" placeholder="Giới thiệu ngắn về kinh nghiệm của bạn…"></textarea>
+            </div>
+          </div>
+          {
+            tsOn && (
+              <div class="turnstile-box">
+                <div class="cf-turnstile" data-sitekey={env.TURNSTILE_SITE_KEY} />
+              </div>
+            )
+          }
+          <div class="form-actions">
+            <button class="btn" type="submit">Gửi hồ sơ ứng tuyển</button>
+          </div>
+          <p class="field-note">
+            Cần nhập họ tên, đính kèm CV và ít nhất một thông tin liên hệ (điện thoại hoặc email).
+          </p>
+        </form>
+      </section>
+    </article>
+
+    {
+      related.length > 0 && (
+        <section class="section" aria-labelledby="h-related">
+          <h2 id="h-related">Việc làm liên quan</h2>
+          <div class="job-list">
+            {related.map((r) => (
+              <JobCard job={r} />
+            ))}
+          </div>
+        </section>
+      )
+    }
+  </div>
+
+  <div class="sticky-apply" aria-hidden="false">
+    <div class="sa-salary">
+      {formatSalary(job)}
+      <small>{job.company_name}</small>
+    </div>
+    <a class="btn" href="#ung-tuyen">Ứng tuyển ngay</a>
+  </div>
+</Layout>

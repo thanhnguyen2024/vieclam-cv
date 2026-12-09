@@ -1,0 +1,278 @@
+---
+// /dang-tin — public employer posting form (no account). Jobs land as `pending`
+// and only appear publicly after admin approval.
+import { env } from 'cloudflare:workers';
+import Layout from '../../layouts/Layout.astro';
+import { getCategories, getLocations } from '../../lib/db';
+import { slugify, isValidEmail, EMPLOYMENT_TYPE_LABEL } from '../../lib/format';
+import { honeypotTripped, verifyTurnstile, turnstileEnabled } from '../../lib/turnstile';
+
+const db = env.DB;
+const [categories, locations] = await Promise.all([getCategories(db), getLocations(db)]);
+
+let errors: string[] = [];
+let old: Record<string, string> = {};
+
+function str(form: FormData, name: string): string {
+  return String(form.get(name) ?? '').trim();
+}
+
+if (Astro.request.method === 'POST') {
+  const form = await Astro.request.formData();
+  for (const [k, v] of form.entries()) if (typeof v === 'string') old[k] = v;
+
+  if (honeypotTripped(form)) {
+    return Astro.redirect('/dang-tin/thanh-cong');
+  }
+  if (!(await verifyTurnstile(env, form, Astro.request))) {
+    errors.push('Không xác minh được bạn là người thật, vui lòng thử lại.');
+  }
+
+  const companyName = str(form, 'company_name');
+  const contactName = str(form, 'contact_name');
+  const contactEmail = str(form, 'contact_email');
+  const contactPhone = str(form, 'contact_phone');
+  const website = str(form, 'website');
+  const title = str(form, 'title');
+  const categoryId = Number.parseInt(str(form, 'category_id'), 10);
+  const locationId = Number.parseInt(str(form, 'location_id'), 10);
+  const employmentType = str(form, 'employment_type') || 'FULL_TIME';
+  const salaryType = str(form, 'salary_type') || 'month';
+  const salaryMinRaw = str(form, 'salary_min');
+  const salaryMaxRaw = str(form, 'salary_max');
+  const deadline = str(form, 'deadline');
+  const description = str(form, 'description');
+  const requirements = str(form, 'requirements');
+
+  if (companyName.length < 2) errors.push('Vui lòng nhập tên công ty / đơn vị tuyển dụng.');
+  if (contactName.length < 2) errors.push('Vui lòng nhập họ tên người liên hệ.');
+  if (!isValidEmail(contactEmail)) errors.push('Email liên hệ chưa đúng định dạng.');
+  if (title.length < 5) errors.push('Tiêu đề tin tuyển dụng cần ít nhất 5 ký tự.');
+  if (!categories.some((c) => c.id === categoryId)) errors.push('Vui lòng chọn ngành nghề.');
+  if (!locations.some((l) => l.id === locationId)) errors.push('Vui lòng chọn tỉnh / thành phố.');
+  if (!(employmentType in EMPLOYMENT_TYPE_LABEL)) errors.push('Hình thức làm việc chưa hợp lệ.');
+  if (!['month', 'day', 'hour', 'project', 'negotiable'].includes(salaryType))
+    errors.push('Kiểu lương chưa hợp lệ.');
+
+  // Salary inputs are entered in "triệu đồng" for month type convenience? No —
+  // the form asks for full VND amounts; parse plain digits.
+  const parseMoney = (raw: string): number | null => {
+    if (!raw) return null;
+    const n = Number.parseInt(raw.replace(/[^\d]/g, ''), 10);
+    return Number.isFinite(n) && n >= 0 ? n : null;
+  };
+  const salaryMin = parseMoney(salaryMinRaw);
+  const salaryMax = parseMoney(salaryMaxRaw);
+  if (salaryMinRaw && salaryMin === null) errors.push('Mức lương tối thiểu chưa hợp lệ.');
+  if (salaryMaxRaw && salaryMax === null) errors.push('Mức lương tối đa chưa hợp lệ.');
+  if (salaryMin !== null && salaryMax !== null && salaryMin > salaryMax)
+    errors.push('Lương tối thiểu không được lớn hơn lương tối đa.');
+  if (deadline && !/^\d{4}-\d{2}-\d{2}$/.test(deadline)) errors.push('Hạn nộp hồ sơ chưa đúng định dạng.');
+  if (description.length < 30) errors.push('Mô tả công việc cần ít nhất 30 ký tự để ứng viên hiểu rõ vị trí.');
+
+  if (errors.length === 0) {
+    try {
+      const companySlug = slugify(companyName) || `cong-ty-${Date.now()}`;
+      let company = await db
+        .prepare('SELECT id FROM companies WHERE slug = ?')
+        .bind(companySlug)
+        .first<{ id: number }>();
+      if (!company) {
+        const res = await db
+          .prepare(
+            `INSERT INTO companies (name, slug, website, location_id, contact_name, contact_email, contact_phone, is_verified)
+             VALUES (?, ?, ?, ?, ?, ?, ?, 0)`,
+          )
+          .bind(companyName, companySlug, website || null, locationId, contactName, contactEmail, contactPhone || null)
+          .run();
+        company = { id: Number(res.meta.last_row_id) };
+      } else {
+        await db
+          .prepare(
+            `UPDATE companies SET contact_name = ?, contact_email = ?, contact_phone = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?`,
+          )
+          .bind(contactName, contactEmail, contactPhone || null, company.id)
+          .run();
+      }
+
+      // Unique job slug: slugified title, suffixed on collision.
+      const baseSlug = slugify(title) || `tin-tuyen-dung-${Date.now()}`;
+      let jobSlug = baseSlug;
+      for (let i = 2; ; i++) {
+        const clash = await db.prepare('SELECT id FROM jobs WHERE slug = ?').bind(jobSlug).first();
+        if (!clash) break;
+        jobSlug = `${baseSlug}-${i}`;
+      }
+
+      await db
+        .prepare(
+          `INSERT INTO jobs (company_id, category_id, location_id, title, slug, description, requirements,
+                             salary_min, salary_max, salary_currency, salary_type, employment_type, deadline, status, source)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'VND', ?, ?, ?, 'pending', 'employer_form')`,
+        )
+        .bind(
+          company.id,
+          categoryId,
+          locationId,
+          title,
+          jobSlug,
+          description,
+          requirements || null,
+          salaryType === 'negotiable' ? null : salaryMin,
+          salaryType === 'negotiable' ? null : salaryMax,
+          salaryType,
+          employmentType,
+          deadline || null,
+        )
+        .run();
+      return Astro.redirect('/dang-tin/thanh-cong');
+    } catch {
+      errors.push('Có lỗi xảy ra khi gửi tin, vui lòng thử lại sau ít phút.');
+    }
+  }
+}
+
+const tsOn = turnstileEnabled(env);
+const v = (name: string) => old[name] ?? '';
+---
+
+<Layout
+  title="Đăng tin tuyển dụng miễn phí | ViệcLàm.cv"
+  description="Đăng tin tuyển dụng miễn phí trên ViệcLàm.cv — không cần tài khoản, tin được duyệt và hiển thị trong thời gian sớm nhất."
+  robots="noindex,follow"
+>
+  {tsOn && <script slot="head" src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>}
+  <div class="container">
+    <div class="page-head">
+      <h1>Đăng tin tuyển dụng</h1>
+      <p>Miễn phí, không cần tài khoản. Tin của bạn sẽ được kiểm duyệt trước khi hiển thị công khai.</p>
+    </div>
+
+    {
+      errors.length > 0 && (
+        <div class="alert error" role="alert">
+          <strong>Vui lòng kiểm tra lại:</strong>
+          <ul>
+            {errors.map((e) => (
+              <li>{e}</li>
+            ))}
+          </ul>
+        </div>
+      )
+    }
+
+    <form class="content-card" method="post" action="/dang-tin">
+      <div class="hp-field" aria-hidden="true">
+        <label>Không điền vào ô này<input type="text" name="vl_hp" tabindex="-1" autocomplete="off" /></label>
+      </div>
+
+      <h2 class="form-section-title">Thông tin đơn vị tuyển dụng</h2>
+      <div class="form-grid two">
+        <div class="field">
+          <label for="d-company">Tên công ty / đơn vị <span class="req">*</span></label>
+          <input id="d-company" name="company_name" type="text" required value={v('company_name')} placeholder="Công ty TNHH ABC" />
+        </div>
+        <div class="field">
+          <label for="d-website">Website công ty</label>
+          <input id="d-website" name="website" type="url" value={v('website')} placeholder="https://…" />
+        </div>
+        <div class="field">
+          <label for="d-contact">Người liên hệ <span class="req">*</span></label>
+          <input id="d-contact" name="contact_name" type="text" required value={v('contact_name')} autocomplete="name" />
+        </div>
+        <div class="field">
+          <label for="d-email">Email liên hệ <span class="req">*</span></label>
+          <input id="d-email" name="contact_email" type="email" required value={v('contact_email')} autocomplete="email" />
+        </div>
+        <div class="field">
+          <label for="d-phone">Điện thoại liên hệ</label>
+          <input id="d-phone" name="contact_phone" type="tel" value={v('contact_phone')} autocomplete="tel" />
+        </div>
+      </div>
+
+      <h2 class="form-section-title">Thông tin vị trí tuyển dụng</h2>
+      <div class="form-grid two">
+        <div class="field">
+          <label for="d-title">Chức danh / vị trí <span class="req">*</span></label>
+          <input id="d-title" name="title" type="text" required value={v('title')} placeholder="Nhân viên kế toán tổng hợp" />
+        </div>
+        <div class="field">
+          <label for="d-type">Hình thức làm việc</label>
+          <select id="d-type" name="employment_type">
+            {Object.entries(EMPLOYMENT_TYPE_LABEL).map(([val, label]) => (
+              <option value={val} selected={v('employment_type') === val}>{label}</option>
+            ))}
+          </select>
+        </div>
+        <div class="field">
+          <label for="d-cat">Ngành nghề <span class="req">*</span></label>
+          <select id="d-cat" name="category_id" required>
+            <option value="">— Chọn ngành —</option>
+            {categories.map((c) => (
+              <option value={c.id} selected={v('category_id') === String(c.id)}>{c.name}</option>
+            ))}
+          </select>
+        </div>
+        <div class="field">
+          <label for="d-loc">Tỉnh / thành phố <span class="req">*</span></label>
+          <select id="d-loc" name="location_id" required>
+            <option value="">— Chọn tỉnh thành —</option>
+            {locations.map((l) => (
+              <option value={l.id} selected={v('location_id') === String(l.id)}>{l.name}</option>
+            ))}
+          </select>
+        </div>
+        <div class="field">
+          <label for="d-stype">Kiểu lương</label>
+          <select id="d-stype" name="salary_type">
+            <option value="month" selected={v('salary_type') === 'month'}>Theo tháng</option>
+            <option value="day" selected={v('salary_type') === 'day'}>Theo ngày</option>
+            <option value="hour" selected={v('salary_type') === 'hour'}>Theo giờ</option>
+            <option value="project" selected={v('salary_type') === 'project'}>Theo dự án / khoán</option>
+            <option value="negotiable" selected={v('salary_type') === 'negotiable'}>Thỏa thuận</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="d-deadline">Hạn nộp hồ sơ</label>
+          <input id="d-deadline" name="deadline" type="date" value={v('deadline')} />
+        </div>
+        <div class="field">
+          <label for="d-smin">Lương tối thiểu (VNĐ)</label>
+          <input id="d-smin" name="salary_min" type="text" inputmode="numeric" value={v('salary_min')} placeholder="10000000" />
+          <p class="hint">Nhập số đầy đủ, ví dụ 10 triệu = 10000000. Bỏ trống nếu thỏa thuận.</p>
+        </div>
+        <div class="field">
+          <label for="d-smax">Lương tối đa (VNĐ)</label>
+          <input id="d-smax" name="salary_max" type="text" inputmode="numeric" value={v('salary_max')} placeholder="15000000" />
+        </div>
+      </div>
+
+      <div class="form-grid spaced">
+        <div class="field">
+          <label for="d-desc">Mô tả công việc <span class="req">*</span></label>
+          <textarea id="d-desc" name="description" required placeholder="Công việc chính, trách nhiệm, địa điểm và thời gian làm việc…">{v('description')}</textarea>
+        </div>
+        <div class="field">
+          <label for="d-req">Yêu cầu & quyền lợi</label>
+          <textarea id="d-req" name="requirements" placeholder="Kinh nghiệm, kỹ năng yêu cầu; lương thưởng, chế độ, quyền lợi…">{v('requirements')}</textarea>
+        </div>
+      </div>
+
+      {
+        tsOn && (
+          <div class="turnstile-box">
+            <div class="cf-turnstile" data-sitekey={env.TURNSTILE_SITE_KEY} />
+          </div>
+        )
+      }
+
+      <div class="form-actions">
+        <button class="btn" type="submit">Gửi tin chờ duyệt</button>
+      </div>
+      <p class="field-note">
+        Bằng việc gửi tin, bạn đồng ý để ViệcLàm.cv hiển thị thông tin tuyển dụng này công khai sau khi duyệt.
+        Thông tin liên hệ cá nhân chỉ dùng để quản trị liên hệ khi cần.
+      </p>
+    </form>
+  </div>
+</Layout>

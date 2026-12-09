@@ -1,0 +1,46 @@
+---
+// Shared listing body for taxonomy pages (/nganh/[slug], /tinh/[slug]).
+import JobCard from './JobCard.astro';
+import Pagination from './Pagination.astro';
+import EmptyState from './EmptyState.astro';
+import type { JobCardRow } from '../lib/db';
+
+interface Props {
+  heading: string;
+  sub: string;
+  jobs: JobCardRow[];
+  total: number;
+  page: number;
+  totalPages: number;
+}
+const { heading, sub, jobs, total, page, totalPages } = Astro.props;
+---
+
+<div class="container">
+  <div class="page-head">
+    <h1>{heading}</h1>
+    <p>{sub}</p>
+  </div>
+  <p class="result-count" role="status">
+    {total > 0 ? `${total} việc làm đang tuyển` : 'Chưa có việc làm nào trong mục này'}
+  </p>
+  {
+    jobs.length > 0 ? (
+      <>
+        <div class="job-list">
+          {jobs.map((job) => (
+            <JobCard job={job} />
+          ))}
+        </div>
+        <Pagination page={page} totalPages={totalPages} />
+      </>
+    ) : (
+      <EmptyState
+        title="Chưa có tin tuyển dụng nào"
+        text="Mục này đang chờ những tin đầu tiên từ nhà tuyển dụng."
+      >
+        <a class="btn" href="/dang-tin">Đăng tin miễn phí</a>
+      </EmptyState>
+    )
+  }
+</div>

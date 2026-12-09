@@ -14,5 +14,10 @@ declare namespace Cloudflare {
     BUCKET: R2Bucket;
     /** KV namespace — listing cache and view counters */
     CACHE: KVNamespace;
+    /** Optional secret for signing admin session cookies (wrangler secret). */
+    SESSION_SECRET?: string;
+    /** Optional Cloudflare Turnstile keys (wired by the founder later). */
+    TURNSTILE_SITE_KEY?: string;
+    TURNSTILE_SECRET?: string;
   }
 }

@@ -1,0 +1,108 @@
+---
+// /viec-lam — job listing with filters + pagination.
+import { env } from 'cloudflare:workers';
+import Layout from '../../layouts/Layout.astro';
+import JobCard from '../../components/JobCard.astro';
+import Pagination from '../../components/Pagination.astro';
+import EmptyState from '../../components/EmptyState.astro';
+import { getCategories, getLocations, listJobs, SALARY_BUCKETS } from '../../lib/db';
+import { EMPLOYMENT_TYPE_LABEL } from '../../lib/format';
+
+const db = env.DB;
+const sp = Astro.url.searchParams;
+const q = (sp.get('q') ?? '').trim();
+const catSlug = sp.get('nganh') ?? '';
+const locSlug = sp.get('tinh') ?? '';
+const empType = sp.get('loai') ?? '';
+const salary = sp.get('luong') ?? '';
+const page = Number.parseInt(sp.get('page') ?? '1', 10) || 1;
+
+const [categories, locations] = await Promise.all([getCategories(db), getLocations(db)]);
+const category = categories.find((c) => c.slug === catSlug);
+const location = locations.find((l) => l.slug === locSlug);
+
+const { jobs, total, totalPages, page: currentPage } = await listJobs(db, {
+  q: q || undefined,
+  categoryId: category?.id,
+  locationId: location?.id,
+  employmentType: empType || undefined,
+  salaryBucket: salary || undefined,
+  page,
+  perPage: 20,
+});
+
+const title = q ? `Việc làm "${q}" | ViệcLàm.cv` : 'Tất cả việc làm | ViệcLàm.cv';
+const description = `Danh sách ${total} việc làm đang tuyển dụng trên ViệcLàm.cv — lọc theo ngành nghề, tỉnh thành và mức lương.`;
+---
+
+<Layout title={title} description={description} canonicalPath="/viec-lam">
+  <div class="container">
+    <div class="page-head">
+      <h1>Tất cả việc làm</h1>
+      <p>Tìm kiếm và lọc tin tuyển dụng theo nhu cầu của bạn.</p>
+    </div>
+
+    <form class="filter-bar" method="get" action="/viec-lam" role="search" aria-label="Lọc việc làm">
+      <div class="field">
+        <label for="f-q">Từ khóa</label>
+        <input id="f-q" name="q" type="search" value={q} placeholder="Chức danh hoặc công ty…" autocomplete="off" />
+      </div>
+      <div class="field">
+        <label for="f-nganh">Ngành nghề</label>
+        <select id="f-nganh" name="nganh">
+          <option value="">Tất cả ngành</option>
+          {categories.map((c) => <option value={c.slug} selected={c.slug === catSlug}>{c.name}</option>)}
+        </select>
+      </div>
+      <div class="field">
+        <label for="f-tinh">Tỉnh / thành phố</label>
+        <select id="f-tinh" name="tinh">
+          <option value="">Tất cả tỉnh thành</option>
+          {locations.map((l) => <option value={l.slug} selected={l.slug === locSlug}>{l.name}</option>)}
+        </select>
+      </div>
+      <div class="field">
+        <label for="f-loai">Hình thức</label>
+        <select id="f-loai" name="loai">
+          <option value="">Tất cả hình thức</option>
+          {Object.entries(EMPLOYMENT_TYPE_LABEL).map(([v, label]) => <option value={v} selected={v === empType}>{label}</option>)}
+        </select>
+      </div>
+      <div class="field">
+        <label for="f-luong">Mức lương</label>
+        <select id="f-luong" name="luong">
+          <option value="">Tất cả mức lương</option>
+          {SALARY_BUCKETS.map((b) => <option value={b.value} selected={b.value === salary}>{b.label}</option>)}
+        </select>
+      </div>
+      <button class="btn" type="submit">Lọc</button>
+    </form>
+
+    <p class="result-count" role="status">
+      {total > 0 ? `Tìm thấy ${total} việc làm` : 'Không tìm thấy việc làm nào'}
+      {q && <> cho từ khóa “{q}”</>}
+      {category && <> · ngành {category.name}</>}
+      {location && <> · tại {location.name}</>}
+    </p>
+
+    {
+      jobs.length > 0 ? (
+        <>
+          <div class="job-list">
+            {jobs.map((job) => (
+              <JobCard job={job} />
+            ))}
+          </div>
+          <Pagination page={currentPage} totalPages={totalPages} />
+        </>
+      ) : (
+        <EmptyState
+          title="Chưa có tin phù hợp"
+          text="Thử bỏ bớt điều kiện lọc, hoặc quay lại sau — tin mới được duyệt đăng mỗi ngày."
+        >
+          <a class="btn secondary" href="/viec-lam">Xóa bộ lọc</a>
+        </EmptyState>
+      )
+    }
+  </div>
+</Layout>

@@ -1,0 +1,34 @@
+---
+// /nganh/[slug] — jobs by category. Thin pages (<3 published) get noindex,follow.
+import { env } from 'cloudflare:workers';
+import Layout from '../../layouts/Layout.astro';
+import JobListing from '../../components/JobListing.astro';
+import { getCategoryBySlug, listJobs } from '../../lib/db';
+
+const { slug } = Astro.params;
+const category = slug ? await getCategoryBySlug(env.DB, slug) : null;
+if (!category) return new Response(null, { status: 404 });
+
+const page = Number.parseInt(Astro.url.searchParams.get('page') ?? '1', 10) || 1;
+const { jobs, total, totalPages, page: currentPage } = await listJobs(env.DB, {
+  categoryId: category.id,
+  page,
+  perPage: 20,
+});
+const thin = (category.job_count ?? 0) < 3;
+const title = `Việc làm ${category.name} | ViệcLàm.cv`;
+const description =
+  category.description ??
+  `${total} việc làm ${category.name} đang tuyển dụng trên ViệcLàm.cv. Ứng tuyển nhanh, không cần tài khoản.`;
+---
+
+<Layout title={title} description={description} robots={thin ? 'noindex,follow' : undefined}>
+  <JobListing
+    heading={`Việc làm ${category.name}`}
+    sub={category.description ?? `Các tin tuyển dụng ngành ${category.name} mới nhất.`}
+    jobs={jobs}
+    total={total}
+    page={currentPage}
+    totalPages={totalPages}
+  />
+</Layout>

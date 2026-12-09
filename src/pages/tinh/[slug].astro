@@ -1,0 +1,32 @@
+---
+// /tinh/[slug] — jobs by province/city. Thin pages (<3 published) get noindex,follow.
+import { env } from 'cloudflare:workers';
+import Layout from '../../layouts/Layout.astro';
+import JobListing from '../../components/JobListing.astro';
+import { getLocationBySlug, listJobs } from '../../lib/db';
+
+const { slug } = Astro.params;
+const location = slug ? await getLocationBySlug(env.DB, slug) : null;
+if (!location) return new Response(null, { status: 404 });
+
+const page = Number.parseInt(Astro.url.searchParams.get('page') ?? '1', 10) || 1;
+const { jobs, total, totalPages, page: currentPage } = await listJobs(env.DB, {
+  locationId: location.id,
+  page,
+  perPage: 20,
+});
+const thin = (location.job_count ?? 0) < 3;
+const title = `Việc làm tại ${location.name} | ViệcLàm.cv`;
+const description = `${total} việc làm tại ${location.name} đang tuyển dụng trên ViệcLàm.cv. Ứng tuyển nhanh, không cần tài khoản.`;
+---
+
+<Layout title={title} description={description} robots={thin ? 'noindex,follow' : undefined}>
+  <JobListing
+    heading={`Việc làm tại ${location.name}`}
+    sub={`Các tin tuyển dụng mới nhất tại ${location.name}.`}
+    jobs={jobs}
+    total={total}
+    page={currentPage}
+    totalPages={totalPages}
+  />
+</Layout>

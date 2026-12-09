@@ -1,0 +1,19 @@
+---
+// One empty-state pattern everywhere: one icon, one factual line, one action.
+import Icon from './Icon.astro';
+
+interface Props {
+  title: string;
+  text: string;
+}
+const { title, text } = Astro.props;
+---
+
+<div class="empty">
+  <div class="empty-icon"><Icon name="briefcase" /></div>
+  <strong>{title}</strong>
+  {text}
+  <div class="empty-action">
+    <slot />
+  </div>
+</div>

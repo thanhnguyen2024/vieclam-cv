@@ -1,0 +1,32 @@
+---
+// /dang-tin/thanh-cong — posting received, awaiting moderation.
+import Layout from '../../layouts/Layout.astro';
+import Icon from '../../components/Icon.astro';
+---
+
+<Layout
+  title="Đã nhận tin tuyển dụng | ViệcLàm.cv"
+  description="Tin tuyển dụng của bạn đã được gửi và đang chờ kiểm duyệt trên ViệcLàm.cv."
+  robots="noindex,follow"
+>
+  <div class="container">
+    <div class="content-card center">
+      <div class="success-icon">
+        <Icon name="check" />
+      </div>
+      <h1>Đã nhận tin của bạn</h1>
+      <p>
+        Cảm ơn bạn đã đăng tin trên ViệcLàm.cv. Tin tuyển dụng đang ở <strong>hàng chờ kiểm duyệt</strong> —
+        đội ngũ quản trị sẽ xem xét và đăng công khai trong thời gian sớm nhất (thường trong vòng 24 giờ làm việc).
+      </p>
+      <p>
+        Nếu cần bổ sung hoặc chỉnh sửa thông tin, vui lòng liên hệ qua email bạn đã đăng ký trong tin —
+        chúng tôi sẽ đối chiếu để hỗ trợ.
+      </p>
+      <div class="form-actions">
+        <a class="btn" href="/viec-lam">Xem các việc làm khác</a>{' '}
+        <a class="btn secondary" href="/dang-tin">Đăng thêm tin khác</a>
+      </div>
+    </div>
+  </div>
+</Layout>

@@ -1,0 +1,27 @@
+---
+// 404 — Vietnamese not-found page.
+import Layout from '../layouts/Layout.astro';
+
+Astro.response.status = 404;
+---
+
+<Layout
+  title="Không tìm thấy trang | ViệcLàm.cv"
+  description="Trang bạn tìm không tồn tại trên ViệcLàm.cv."
+  robots="noindex,follow"
+>
+  <div class="container">
+    <div class="content-card center">
+      <h1 class="big-code">404</h1>
+      <p><strong>Không tìm thấy trang bạn cần.</strong></p>
+      <p class="muted">
+        Tin tuyển dụng có thể đã hết hạn, bị ẩn hoặc đường dẫn chưa đúng.
+        Hãy thử tìm kiếm lại từ trang chủ.
+      </p>
+      <div class="form-actions">
+        <a class="btn" href="/">Về trang chủ</a>{' '}
+        <a class="btn secondary" href="/viec-lam">Xem tất cả việc làm</a>
+      </div>
+    </div>
+  </div>
+</Layout>

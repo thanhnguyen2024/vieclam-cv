@@ -1,0 +1,145 @@
+---
+// /admin/jobs?status=... — moderation list with approve/hide/reject actions.
+import { env } from 'cloudflare:workers';
+import Layout from '../../layouts/Layout.astro';
+import AdminNav from '../../components/AdminNav.astro';
+import EmptyState from '../../components/EmptyState.astro';
+import { getAdmin } from '../../lib/auth';
+import { formatSalary, timeAgo } from '../../lib/format';
+
+const admin = await getAdmin(Astro.request, env);
+if (!admin) return Astro.redirect('/admin/login');
+
+const STATUSES = ['pending', 'published', 'hidden', 'rejected', 'expired'] as const;
+const STATUS_LABEL: Record<string, string> = {
+  pending: 'Chờ duyệt',
+  published: 'Đang hiển thị',
+  hidden: 'Đã ẩn',
+  rejected: 'Đã từ chối',
+  expired: 'Hết hạn',
+};
+const statusParam = Astro.url.searchParams.get('status') ?? 'pending';
+const status = (STATUSES as readonly string[]).includes(statusParam) ? statusParam : 'pending';
+const notice = Astro.url.searchParams.get('ok');
+
+interface AdminJobRow {
+  id: number;
+  title: string;
+  slug: string;
+  status: string;
+  created_at: string;
+  salary_min: number | null;
+  salary_max: number | null;
+  salary_type: string;
+  company_name: string;
+  location_name: string | null;
+  app_count: number;
+}
+const { results: jobs } = await env.DB.prepare(
+  `SELECT j.id, j.title, j.slug, j.status, j.created_at, j.salary_min, j.salary_max, j.salary_type,
+          c.name AS company_name, l.name AS location_name,
+          (SELECT COUNT(*) FROM applications a WHERE a.job_id = j.id) AS app_count
+   FROM jobs j JOIN companies c ON c.id = j.company_id
+   LEFT JOIN locations l ON l.id = j.location_id
+   WHERE j.status = ? ORDER BY j.created_at DESC LIMIT 100`,
+)
+  .bind(status)
+  .all<AdminJobRow>();
+
+const counts = await env.DB.prepare(
+  `SELECT status, COUNT(*) AS n FROM jobs GROUP BY status`,
+).all<{ status: string; n: number }>();
+const countBy = new Map(counts.results.map((r) => [r.status, r.n]));
+---
+
+<Layout title="Quản lý tin | Quản trị ViệcLàm.cv" robots="noindex,nofollow">
+  <div class="container">
+    <AdminNav active="jobs" adminName={admin.display_name ?? admin.username} />
+    <h1 class="admin-h1">Quản lý tin tuyển dụng</h1>
+
+    {notice && <div class="alert success" role="status">Đã cập nhật trạng thái tin.</div>}
+
+    <div class="admin-nav" role="tablist" aria-label="Lọc theo trạng thái">
+      {
+        STATUSES.map((s) => (
+          <a href={`/admin/jobs?status=${s}`} class={s === status ? 'active' : undefined}>
+            {STATUS_LABEL[s]} ({countBy.get(s) ?? 0})
+          </a>
+        ))
+      }
+    </div>
+
+    {
+      jobs.length === 0 ? (
+        <EmptyState title="Không có tin nào ở trạng thái này" text="Khi có tin mới, chúng sẽ xuất hiện tại đây." />
+      ) : (
+        <div class="table-wrap">
+          <table class="admin-table">
+            <thead>
+              <tr>
+                <th>Tiêu đề</th>
+                <th>Công ty / Khu vực</th>
+                <th>Lương</th>
+                <th>Hồ sơ</th>
+                <th>Thời gian</th>
+                <th>Trạng thái</th>
+                <th>Thao tác</th>
+              </tr>
+            </thead>
+            <tbody>
+              {jobs.map((j) => (
+                <tr>
+                  <td>
+                    {j.status === 'published' ? (
+                      <a href={`/viec-lam/${j.slug}`} target="_blank" rel="noopener">{j.title}</a>
+                    ) : (
+                      j.title
+                    )}
+                  </td>
+                  <td>
+                    {j.company_name}
+                    {j.location_name && <div class="cell-sub">{j.location_name}</div>}
+                  </td>
+                  <td>{formatSalary(j)}</td>
+                  <td>{j.app_count}</td>
+                  <td>{timeAgo(j.created_at)}</td>
+                  <td>
+                    <span class={`status-pill status-${j.status}`}>{STATUS_LABEL[j.status]}</span>
+                  </td>
+                  <td>
+                    <div class="inline-actions">
+                      {j.status !== 'published' && (
+                        <form method="post" action="/admin/jobs/action">
+                          <input type="hidden" name="job_id" value={j.id} />
+                          <input type="hidden" name="action" value="approve" />
+                          <input type="hidden" name="back" value={status} />
+                          <button class="btn small" type="submit">Duyệt đăng</button>
+                        </form>
+                      )}
+                      {j.status === 'published' && (
+                        <form method="post" action="/admin/jobs/action">
+                          <input type="hidden" name="job_id" value={j.id} />
+                          <input type="hidden" name="action" value="hide" />
+                          <input type="hidden" name="back" value={status} />
+                          <button class="btn small ghost" type="submit">Ẩn tin</button>
+                        </form>
+                      )}
+                      {j.status !== 'rejected' && (
+                        <form method="post" action="/admin/jobs/action">
+                          <input type="hidden" name="job_id" value={j.id} />
+                          <input type="hidden" name="action" value="reject" />
+                          <input type="hidden" name="back" value={status} />
+                          <button class="btn small danger" type="submit">Từ chối</button>
+                        </form>
+                      )}
+                    </div>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )
+    }
+  </div>
+</Layout>

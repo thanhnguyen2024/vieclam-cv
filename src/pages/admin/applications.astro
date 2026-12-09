@@ -1,0 +1,135 @@
+---
+// /admin/applications — candidate applications with status actions + CV download.
+import { env } from 'cloudflare:workers';
+import Layout from '../../layouts/Layout.astro';
+import AdminNav from '../../components/AdminNav.astro';
+import EmptyState from '../../components/EmptyState.astro';
+import Icon from '../../components/Icon.astro';
+import { getAdmin } from '../../lib/auth';
+import { timeAgo } from '../../lib/format';
+
+const admin = await getAdmin(Astro.request, env);
+if (!admin) return Astro.redirect('/admin/login');
+
+const STATUS_LABEL: Record<string, string> = {
+  new: 'Mới',
+  viewed: 'Đã xem',
+  contacted: 'Đã liên hệ',
+  rejected: 'Không phù hợp',
+};
+const filter = Astro.url.searchParams.get('status') ?? '';
+const notice = Astro.url.searchParams.get('ok');
+
+interface AppRow {
+  id: number;
+  job_id: number;
+  job_title: string;
+  full_name: string;
+  phone: string | null;
+  email: string | null;
+  cover_letter: string | null;
+  cv_file_name: string | null;
+  cv_file_size: number | null;
+  status: string;
+  created_at: string;
+}
+const sql = `
+  SELECT a.id, a.job_id, j.title AS job_title, a.full_name, a.phone, a.email,
+         a.cover_letter, a.cv_file_name, a.cv_file_size, a.status, a.created_at
+  FROM applications a JOIN jobs j ON j.id = a.job_id
+  ${filter ? 'WHERE a.status = ?' : ''}
+  ORDER BY a.created_at DESC LIMIT 200`;
+const stmt = filter ? env.DB.prepare(sql).bind(filter) : env.DB.prepare(sql);
+const { results: apps } = await stmt.all<AppRow>();
+
+function fmtSize(n: number | null): string {
+  if (!n) return '';
+  if (n >= 1024 * 1024) return `${(n / 1024 / 1024).toFixed(1)} MB`;
+  return `${Math.max(1, Math.round(n / 1024))} KB`;
+}
+---
+
+<Layout title="Hồ sơ ứng tuyển | Quản trị ViệcLàm.cv" robots="noindex,nofollow">
+  <div class="container">
+    <AdminNav active="applications" adminName={admin.display_name ?? admin.username} />
+    <h1 class="admin-h1">Hồ sơ ứng tuyển</h1>
+
+    {notice && <div class="alert success" role="status">Đã cập nhật trạng thái hồ sơ.</div>}
+
+    <div class="admin-nav" aria-label="Lọc theo trạng thái">
+      <a href="/admin/applications" class={!filter ? 'active' : undefined}>Tất cả</a>
+      {
+        Object.entries(STATUS_LABEL).map(([s, label]) => (
+          <a href={`/admin/applications?status=${s}`} class={filter === s ? 'active' : undefined}>
+            {label}
+          </a>
+        ))
+      }
+    </div>
+
+    {
+      apps.length === 0 ? (
+        <EmptyState title="Chưa có hồ sơ ứng tuyển nào" text="Khi ứng viên nộp hồ sơ, chúng sẽ xuất hiện tại đây." />
+      ) : (
+        <div class="table-wrap">
+          <table class="admin-table">
+            <thead>
+              <tr>
+                <th>Ứng viên</th>
+                <th>Vị trí ứng tuyển</th>
+                <th>CV</th>
+                <th>Thời gian</th>
+                <th>Trạng thái</th>
+                <th>Thao tác</th>
+              </tr>
+            </thead>
+            <tbody>
+              {apps.map((a) => (
+                <tr>
+                  <td>
+                    <strong>{a.full_name}</strong>
+                    {a.phone && <div class="cell-sub">{a.phone}</div>}
+                    {a.email && <div class="cell-sub">{a.email}</div>}
+                    {a.cover_letter && <div class="cover-letter">{a.cover_letter}</div>}
+                  </td>
+                  <td>{a.job_title}</td>
+                  <td>
+                    {a.cv_file_name ? (
+                      <a href={`/admin/applications/${a.id}/cv`}>
+                        <Icon name="download" /> {a.cv_file_name}
+                      </a>
+                    ) : (
+                      '—'
+                    )}
+                    {a.cv_file_size ? <div class="cell-sub">{fmtSize(a.cv_file_size)}</div> : null}
+                  </td>
+                  <td>{timeAgo(a.created_at)}</td>
+                  <td>
+                    <span class={`status-pill status-${a.status}`}>{STATUS_LABEL[a.status]}</span>
+                  </td>
+                  <td>
+                    <div class="inline-actions">
+                      {(['viewed', 'contacted', 'rejected'] as const).map(
+                        (s) =>
+                          a.status !== s && (
+                            <form method="post" action="/admin/applications/action">
+                              <input type="hidden" name="app_id" value={a.id} />
+                              <input type="hidden" name="status" value={s} />
+                              <input type="hidden" name="back" value={filter} />
+                              <button class="btn small ghost" type="submit">
+                                {STATUS_LABEL[s]}
+                              </button>
+                            </form>
+                          ),
+                      )}
+                    </div>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )
+    }
+  </div>
+</Layout>
