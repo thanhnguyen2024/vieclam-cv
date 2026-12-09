@@ -78,9 +78,27 @@ a:hover { text-decoration: underline; }
   gap: 16px;
   min-height: 64px;
 }
-.brand { display: inline-flex; align-items: center; flex-shrink: 0; }
+.brand { display: inline-flex; align-items: center; flex-shrink: 0; min-height: 44px; }
 .brand img { height: 40px; width: auto; display: block; }
-@media (max-width: 699px) { .brand img { height: 36px; } }
+/* Mobile header: row 1 = logo + "Đăng tin" CTA, row 2 = scrollable nav —
+   nothing wraps mid-word and every target stays ≥44px tall. */
+@media (max-width: 699px) {
+  .header-inner { flex-wrap: wrap; gap: 0 12px; min-height: 0; padding-top: 8px; padding-bottom: 8px; }
+  .brand img { height: 36px; }
+  .header-inner a.cta { order: 2; margin-left: auto; }
+  .main-nav {
+    order: 3;
+    flex-basis: 100%;
+    margin-left: 0;
+    margin-top: 8px;
+    padding-top: 6px;
+    border-top: 1px solid var(--border);
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .main-nav::-webkit-scrollbar { display: none; }
+  .main-nav a { white-space: nowrap; }
+}
 /* Text wordmark — footer only (header uses the .brand image lockup). */
 .logo {
   font-size: 20px;
@@ -103,8 +121,20 @@ a:hover { text-decoration: underline; }
   align-items: center;
 }
 .main-nav a:hover { background: var(--brand-soft); text-decoration: none; }
-.main-nav a.cta { background: var(--brand); color: #fff; }
-.main-nav a.cta:hover { background: var(--brand-hover); }
+.header-inner a.cta {
+  background: var(--brand);
+  color: #fff;
+  font-weight: 600;
+  font-size: 14px;
+  padding: 12px;
+  border-radius: var(--radius-sm);
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+.header-inner a.cta:hover { background: var(--brand-hover); text-decoration: none; }
 
 /* ---------- Footer ---------- */
 .site-footer {
@@ -113,9 +143,11 @@ a:hover { text-decoration: underline; }
   color: #cfe0da;
   padding: 32px 0;
 }
-.site-footer .logo { color: #fff; }
+.site-footer .logo { color: #fff; display: inline-flex; align-items: center; min-height: 44px; }
 .site-footer p { margin: 8px 0; font-size: 14px; }
 .site-footer a { color: #9fd8c6; }
+.footer-links { display: flex; flex-wrap: wrap; align-items: center; gap: 0 4px; }
+.footer-links a { display: inline-flex; align-items: center; min-height: 44px; padding: 0 6px; }
 
 /* ---------- Hero & search ---------- */
 .hero {
@@ -207,7 +239,7 @@ a:hover { text-decoration: underline; }
   border: 1.5px solid var(--brand);
 }
 .btn.secondary:hover { background: var(--brand-soft); }
-.btn.small { min-height: 40px; padding: 8px 16px; font-size: 14px; }
+.btn.small { min-height: 44px; padding: 8px 16px; font-size: 14px; }
 .btn.danger { background: var(--danger); }
 .btn.danger:hover { background: var(--danger); }
 .btn.ghost { background: transparent; color: var(--muted); border: 1px solid var(--border); }
@@ -361,6 +393,58 @@ a:hover { text-decoration: underline; }
 @media (min-width: 900px) {
   .filter-bar { grid-template-columns: 1.5fr 1fr 1fr 1fr 1fr auto; align-items: end; }
 }
+/* Advanced filters: on desktop the toggle is hidden and the fields join the
+   filter grid directly (display:contents overrides the hidden attribute);
+   on mobile they sit in a collapsible panel so job results are reachable
+   without scrolling past five tall fields. */
+@media (min-width: 700px) {
+  .filter-toggle { display: none; }
+  .filter-more-fields { display: contents; }
+}
+@media (max-width: 699px) {
+  .filter-toggle {
+    min-height: 48px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    width: 100%;
+    padding: 10px 14px;
+    font: inherit;
+    font-weight: 600;
+    font-size: 15px;
+    color: var(--ink);
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    cursor: pointer;
+    text-align: left;
+  }
+  .filter-toggle::after {
+    content: '';
+    margin-left: auto;
+    flex-shrink: 0;
+    width: 9px;
+    height: 9px;
+    border-right: 2px solid var(--muted);
+    border-bottom: 2px solid var(--muted);
+    transform: rotate(45deg);
+  }
+  .filter-toggle[aria-expanded='true']::after { transform: rotate(225deg); }
+  .filter-toggle[aria-expanded='true'] { border-radius: var(--radius-sm) var(--radius-sm) 0 0; }
+  .filter-more-fields[hidden] { display: none; }
+  .filter-more-fields {
+    display: grid;
+    gap: 12px;
+    border: 1px solid var(--border);
+    border-top: none;
+    border-radius: 0 0 var(--radius-sm) var(--radius-sm);
+    background: var(--bg);
+    padding: 12px 14px 14px;
+    margin-top: -12px;
+  }
+  /* Slightly tighter card padding so content gets the width on small screens */
+  .content-card, .detail-card, .apply-box { padding: 20px 16px; }
+}
 .result-count { color: var(--muted); margin: 0 0 12px; font-size: 14px; }
 .pagination { display: flex; gap: 8px; justify-content: center; margin-top: 24px; flex-wrap: wrap; }
 .pagination a,
@@ -488,7 +572,7 @@ a:hover { text-decoration: underline; }
 .sticky-apply .sa-salary small { display: block; color: var(--muted); font-weight: 500; font-size: 13px; }
 .sticky-apply .btn { flex: 1; }
 @media (min-width: 768px) { .sticky-apply { display: none; } }
-body.has-sticky-apply { padding-bottom: 84px; }
+body.has-sticky-apply { padding-bottom: calc(88px + env(safe-area-inset-bottom)); }
 @media (min-width: 768px) { body.has-sticky-apply { padding-bottom: 0; } }
 
 /* ---------- Job attachments (images + downloadable file) ---------- */
@@ -562,6 +646,7 @@ body.has-sticky-apply { padding-bottom: 84px; }
 /* ---------- Admin (same tokens, plainer) ---------- */
 .admin-greeting { margin: 16px 0 0; color: var(--muted); font-size: 14px; }
 .admin-greeting strong { color: var(--ink); }
+.admin-greeting a { display: inline-flex; align-items: center; min-height: 44px; padding: 0 4px; }
 .admin-h1 { font-size: 20px; margin: 8px 0 16px; }
 .admin-nav { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
 .admin-nav a {
@@ -587,6 +672,7 @@ body.has-sticky-apply { padding-bottom: 84px; }
 .stat-card .num { font-size: 28px; font-weight: 800; color: var(--brand); line-height: 1.2; }
 .stat-card .lbl { color: var(--muted); font-size: 14px; }
 .stat-card p { margin: 8px 0 0; font-size: 14px; }
+.stat-card p a { display: inline-flex; align-items: center; min-height: 44px; }
 .table-wrap { overflow-x: auto; background: var(--card); border: 1px solid var(--border); border-radius: var(--radius); }
 table.admin-table { width: 100%; border-collapse: collapse; font-size: 14px; }
 table.admin-table th, table.admin-table td {

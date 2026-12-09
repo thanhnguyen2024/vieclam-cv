@@ -31,6 +31,8 @@ const { jobs, total, totalPages, page: currentPage } = await listJobs(db, {
   perPage: 20,
 });
 
+const activeAdvanced = [catSlug, locSlug, empType, salary].filter(Boolean).length;
+
 const title = q ? `Việc làm "${q}" | ViệcLàm.cv` : 'Tất cả việc làm | ViệcLàm.cv';
 const description = `Danh sách ${total} việc làm đang tuyển dụng trên ViệcLàm.cv — lọc theo ngành nghề, tỉnh thành và mức lương.`;
 ---
@@ -47,6 +49,15 @@ const description = `Danh sách ${total} việc làm đang tuyển dụng trên 
         <label for="f-q">Từ khóa</label>
         <input id="f-q" name="q" type="search" value={q} placeholder="Chức danh hoặc công ty…" autocomplete="off" />
       </div>
+      <button
+        class="filter-toggle"
+        type="button"
+        aria-expanded={activeAdvanced > 0 ? 'true' : 'false'}
+        aria-controls="filter-more-fields"
+      >
+        Bộ lọc nâng cao{activeAdvanced > 0 ? ` · đang chọn ${activeAdvanced}` : ''}
+      </button>
+      <div class="filter-more-fields" id="filter-more-fields" hidden={activeAdvanced > 0 ? undefined : true}>
       <div class="field">
         <label for="f-nganh">Ngành nghề</label>
         <select id="f-nganh" name="nganh">
@@ -75,8 +86,28 @@ const description = `Danh sách ${total} việc làm đang tuyển dụng trên 
           {SALARY_BUCKETS.map((b) => <option value={b.value} selected={b.value === salary}>{b.label}</option>)}
         </select>
       </div>
+      </div>
       <button class="btn" type="submit">Lọc</button>
     </form>
+
+    <script is:inline>
+      // Mobile-only collapsible advanced filters. Desktop CSS forces the
+      // fields visible (display:contents) and hides this toggle entirely.
+      (function () {
+        var btn = document.querySelector('.filter-toggle');
+        var panel = document.getElementById('filter-more-fields');
+        if (!btn || !panel) return;
+        btn.addEventListener('click', function () {
+          var open = panel.hasAttribute('hidden');
+          if (open) {
+            panel.removeAttribute('hidden');
+          } else {
+            panel.setAttribute('hidden', '');
+          }
+          btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+        });
+      })();
+    </script>
 
     <p class="result-count" role="status">
       {total > 0 ? `Tìm thấy ${total} việc làm` : 'Không tìm thấy việc làm nào'}
