@@ -1,0 +1,33 @@
+# vieclam.cv — Cloudflare bindings for the Astro SSR app.
+#
+# IMPORTANT: the IDs below are PLACEHOLDERS. The real D1 database, R2 bucket
+# and KV namespace must first be created in the founder's Cloudflare account
+# (wrangler login required), then the real IDs pasted here before any deploy.
+#   wrangler d1 create vieclam-db
+#   wrangler r2 bucket create vieclam-files
+#   wrangler kv namespace create CACHE
+
+name = "vieclam-cv"
+compatibility_date = "2025-12-01"
+compatibility_flags = ["nodejs_compat"]
+pages_build_output_dir = "dist"
+
+# D1 database — job postings, companies, applications, taxonomy, admin users.
+# Access in code via: import { env } from 'cloudflare:workers' -> env.DB
+[[d1_databases]]
+binding = "DB"
+database_name = "vieclam-db"
+database_id = "00000000-0000-0000-0000-000000000000" # placeholder — replace after `wrangler d1 create`
+migrations_dir = "migrations"
+
+# R2 bucket — private CV files and company logos. Never public.
+# Access in code via env.BUCKET (cloudflare:workers)
+[[r2_buckets]]
+binding = "BUCKET"
+bucket_name = "vieclam-files"
+
+# KV namespace — listing-page cache and view counters.
+# Access in code via env.CACHE (cloudflare:workers)
+[[kv_namespaces]]
+binding = "CACHE"
+id = "00000000000000000000000000000000" # placeholder — replace after `wrangler kv namespace create CACHE`
