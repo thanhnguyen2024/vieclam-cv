@@ -1,8 +1,10 @@
 /* vieclam.cv — design system (single source of truth).
-   Rules: no gradients, no decorative imagery, no emoji icons (one inline-SVG
-   set, 24px grid, stroke-width 2). Spacing on a 4px scale. Type scale
-   28/20/16/14/13. Radii: 14px cards, 10px controls. One shadow level.
-   Colours verified ≥ 4.5:1 for every text/background pair in use. */
+   Rules: no decorative imagery, no emoji icons (one inline-SVG set, 24px
+   grid, stroke-width 2). One gradient exists, in the homepage hero only
+   (founder's reference mockup). Spacing on a 4px scale. Type scale
+   28/20/16/14/13, hero headline 38. Radii: 14px cards, 10px controls.
+   One shadow level. Colours verified ≥ 4.5:1 for every text/background
+   pair in use. */
 
 @font-face {
   /* Metric-matched local fallback so the Be Vietnam Pro swap does not shift
@@ -97,7 +99,8 @@ a:hover { text-decoration: underline; }
   border-bottom: 1px solid var(--border);
 }
 .header-inner {
-  display: flex;
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
   align-items: center;
   gap: 16px;
   min-height: 64px;
@@ -107,9 +110,9 @@ a:hover { text-decoration: underline; }
 /* Mobile header: row 1 = logo + "Đăng tin" CTA, row 2 = scrollable nav —
    nothing wraps mid-word and every target stays ≥44px tall. */
 @media (max-width: 699px) {
-  .header-inner { flex-wrap: wrap; gap: 0 12px; min-height: 0; padding-top: 8px; padding-bottom: 8px; }
+  .header-inner { display: flex; flex-wrap: wrap; gap: 0 12px; min-height: 0; padding-top: 8px; padding-bottom: 8px; }
   .brand img { height: 36px; }
-  .header-inner a.cta { order: 2; margin-left: auto; }
+  .header-actions { order: 2; margin-left: auto; }
   .main-nav {
     order: 3;
     flex-basis: 100%;
@@ -133,7 +136,20 @@ a:hover { text-decoration: underline; }
 }
 .logo:hover { text-decoration: none; }
 .logo .tld { color: var(--brand); }
-.main-nav { display: flex; gap: 4px; margin-left: auto; }
+.main-nav { display: flex; gap: 4px; justify-self: center; }
+.header-actions { display: flex; align-items: center; gap: 8px; justify-self: end; }
+.header-admin {
+  color: var(--ink);
+  font-weight: 600;
+  font-size: 14px;
+  padding: 12px;
+  border-radius: var(--radius-sm);
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  white-space: nowrap;
+}
+.header-admin:hover { background: var(--brand-soft); text-decoration: none; }
 .main-nav a {
   color: var(--ink);
   font-weight: 600;
@@ -150,8 +166,8 @@ a:hover { text-decoration: underline; }
   color: #fff;
   font-weight: 600;
   font-size: 14px;
-  padding: 12px;
-  border-radius: var(--radius-sm);
+  padding: 12px 20px;
+  border-radius: 999px;
   min-height: 44px;
   display: inline-flex;
   align-items: center;
@@ -163,7 +179,7 @@ a:hover { text-decoration: underline; }
 /* ---------- Footer ---------- */
 .site-footer {
   margin-top: 56px;
-  background: var(--ink);
+  background: #04231b;
   color: #cfe0da;
   padding: 40px 0 24px;
 }
@@ -210,19 +226,103 @@ a:hover { text-decoration: underline; }
 }
 
 /* ---------- Hero & search ---------- */
+/* Hero treatment (founder's reference mockup, the site's ONLY gradient):
+   a deep-green linear gradient capped at #0a6b4e so white text keeps
+   ≥ 4.5:1 on every stop (white 6.51:1 on the lightest stop, brand-soft
+   5.75:1), a very subtle grid texture, and a soft light swell at the
+   bottom. The bottom padding reserves the space the overlapping search
+   card occupies — the overlap is static layout, never a shift. */
 .hero {
-  background: var(--brand-soft);
-  border-bottom: 1px solid var(--border);
-  padding: 40px 0 32px;
+  position: relative;
+  overflow: hidden;
+  background:
+    linear-gradient(rgba(255, 255, 255, 0.045) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255, 255, 255, 0.045) 1px, transparent 1px),
+    linear-gradient(118deg, #032a1f 0%, #07503c 48%, #0a6b4e 100%);
+  background-size: 44px 44px, 44px 44px, cover;
+  padding: 48px 0 88px;
+}
+.hero::after {
+  content: '';
+  position: absolute;
+  left: -10%;
+  right: -10%;
+  bottom: -35%;
+  height: 65%;
+  background: radial-gradient(ellipse 60% 100% at 70% 100%, rgba(255, 255, 255, 0.07), transparent 70%);
+  pointer-events: none;
+}
+.hero .container { position: relative; z-index: 1; }
+.hero-top { display: grid; gap: 32px; }
+@media (min-width: 900px) {
+  .hero-top { grid-template-columns: 1.15fr 0.85fr; align-items: center; }
+}
+.hero-eyebrow {
+  display: inline-flex;
+  align-items: center;
+  background: rgba(255, 255, 255, 0.12);
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  border-radius: 999px;
+  padding: 8px 14px;
+  color: #fff;
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  margin: 0 0 16px;
 }
 .hero h1 {
-  font-size: 28px;
-  line-height: 1.3;
-  margin: 0 0 8px;
+  font-size: 30px;
+  font-weight: 800;
+  line-height: 1.2;
+  margin: 0 0 12px;
   letter-spacing: -0.01em;
+  color: #fff;
 }
-.hero .tagline { color: var(--muted); margin: 0 0 20px; font-size: 16px; }
-/* Quick-link chips under the search card: real category links, one row. */
+@media (min-width: 820px) { .hero h1 { font-size: 38px; } }
+.hero .tagline { color: var(--brand-soft); margin: 0; font-size: 16px; max-width: 480px; }
+.hero :focus-visible { outline-color: rgba(255, 255, 255, 0.85); }
+/* Translucent stat chips, staggered on desktop, wrapping under the
+   headline on mobile. The white 10% overlay over the lightest gradient
+   stop blends to #227a60 — white numbers 5.22:1, brand-soft labels
+   4.61:1. Numbers are live query results, never typed constants. */
+.hero-chips { display: flex; flex-direction: column; gap: 16px; }
+.stat-chip {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  background: rgba(255, 255, 255, 0.1);
+  border: 1px solid rgba(255, 255, 255, 0.32);
+  border-radius: var(--radius);
+  padding: 12px 16px;
+  color: #fff;
+  min-width: 230px;
+}
+.stat-chip-icon {
+  flex: 0 0 44px;
+  width: 44px;
+  height: 44px;
+  border-radius: var(--radius-sm);
+  background: rgba(255, 255, 255, 0.16);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.stat-chip-icon svg { width: 22px; height: 22px; }
+.stat-chip-text strong { display: block; font-size: 20px; font-weight: 800; line-height: 1.15; }
+.stat-chip-text small { font-size: 13px; color: var(--brand-soft); }
+@media (min-width: 900px) {
+  .stat-chip--a { align-self: flex-end; }
+  .stat-chip--b { align-self: flex-start; margin-left: 24px; }
+  .stat-chip--c { align-self: flex-end; margin-right: 40px; }
+}
+@media (max-width: 899px) {
+  .hero-chips { flex-direction: row; flex-wrap: wrap; }
+  .stat-chip { flex: 1 1 150px; min-width: 0; }
+}
+/* Search zone: the white card overlaps the hero's bottom edge. */
+.search-zone { position: relative; z-index: 5; margin-top: -56px; }
+/* Quick-link chips under the search card, on the page background. */
 .quick-row {
   display: flex;
   align-items: center;
@@ -230,7 +330,6 @@ a:hover { text-decoration: underline; }
   flex-wrap: wrap;
   margin-top: 16px;
 }
-.quick-label { font-size: 14px; font-weight: 600; color: var(--ink); }
 .quick-chips { display: flex; flex-wrap: wrap; gap: 8px; }
 .quick-chip {
   background: var(--card);
@@ -243,23 +342,10 @@ a:hover { text-decoration: underline; }
   min-height: 44px;
   display: inline-flex;
   align-items: center;
+  gap: 6px;
 }
+.quick-chip svg { width: 16px; height: 16px; color: var(--brand); }
 .quick-chip:hover { border-color: var(--brand); background: var(--brand-soft); text-decoration: none; }
-/* Factual strip: counts come from the taxonomy queries, never invented. */
-.hero-meta {
-  list-style: none;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px 24px;
-  margin: 20px 0 0;
-  padding: 16px 0 0;
-  border-top: 1px solid var(--border);
-  color: var(--ink);
-  font-size: 14px;
-  font-weight: 600;
-}
-.hero-meta li { display: inline-flex; align-items: center; gap: 8px; }
-.hero-meta svg { width: 18px; height: 18px; color: var(--brand); }
 .search-form {
   background: var(--card);
   border: 1px solid var(--border);
@@ -270,8 +356,9 @@ a:hover { text-decoration: underline; }
   gap: 12px;
 }
 @media (min-width: 820px) {
-  .search-form { grid-template-columns: 1.6fr 1fr 1fr auto; align-items: end; }
+  .search-form { grid-template-columns: 1.6fr 1fr 1fr auto; align-items: stretch; }
 }
+.search-form .btn svg { width: 18px; height: 18px; }
 /* Hero keyword field: magnifier inside, clear (×) appears when the field
    has text. Both adornments live in space the input always reserves, so
    nothing moves when they show or hide. */
@@ -287,6 +374,7 @@ a:hover { text-decoration: underline; }
   pointer-events: none;
 }
 .field .input-icon-wrap input { padding-left: 44px; padding-right: 48px; }
+.field .input-icon-wrap select { padding-left: 44px; }
 /* The custom clear button replaces the browser's native search cancel. */
 .input-icon-wrap input::-webkit-search-cancel-button { -webkit-appearance: none; appearance: none; }
 .input-clear {
@@ -420,6 +508,12 @@ a:hover { text-decoration: underline; }
 }
 .section-link svg { width: 16px; height: 16px; }
 .section-link:hover { text-decoration: none; color: var(--brand-hover); }
+/* Homepage section heading (mockup pattern): plain title + grey sub,
+   no eyebrow. The --row variant puts a "Xem tất cả" link on the right. */
+.home-head { margin-bottom: 16px; }
+.home-head h2 { font-size: 20px; margin: 0 0 4px; }
+.home-head p { color: var(--muted); margin: 0; font-size: 14px; }
+.home-head--row { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; }
 .grid-cats { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; }
 @media (min-width: 700px) { .grid-cats { grid-template-columns: repeat(3, 1fr); } }
 @media (min-width: 1000px) { .grid-cats { grid-template-columns: repeat(4, 1fr); } }
@@ -430,6 +524,7 @@ a:hover { text-decoration: underline; }
   padding: 16px;
   color: var(--ink);
   display: flex;
+  flex-direction: column;
   align-items: flex-start;
   gap: 12px;
 }
@@ -450,27 +545,42 @@ a:hover { text-decoration: underline; }
 }
 .cat-icon svg { width: 22px; height: 22px; }
 .cat-card:hover .cat-icon { background: var(--brand); color: #fff; }
-.cat-card .cat-text { flex: 1; min-width: 0; }
 .cat-card .cat-name { font-weight: 700; font-size: 16px; display: block; }
-.cat-card .cat-count { color: var(--muted); font-size: 13px; }
-/* Narrow screens: icon stacks above the name — icon + a long unbreakable
-   word ("Marketing", "Logistics") would otherwise force the card wider
-   than its 2-column grid cell. */
-@media (max-width: 699px) {
-  .cat-card { flex-direction: column; gap: 8px; }
+.cat-card .cat-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  margin-top: auto;
 }
+.cat-card .cat-count { color: var(--muted); font-size: 13px; }
+.cat-card .cat-arrow {
+  width: 18px;
+  height: 18px;
+  color: var(--muted);
+  flex: 0 0 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.cat-card:hover .cat-arrow { color: var(--brand); }
 .province-links { display: flex; flex-wrap: wrap; gap: 8px; }
 .province-links a {
   background: var(--card);
   border: 1px solid var(--border);
-  border-radius: var(--radius-sm);
-  padding: 8px 12px;
+  border-radius: 999px;
+  padding: 8px 14px;
   color: var(--ink);
   font-size: 14px;
   min-height: 44px;
   display: inline-flex;
   align-items: center;
+  gap: 6px;
 }
+.province-links a svg { width: 14px; height: 14px; color: var(--brand); flex: 0 0 14px; }
 .province-links a:hover { border-color: var(--brand); text-decoration: none; }
 
 /* ---------- Job cards (one component, everywhere) ---------- */
@@ -494,10 +604,9 @@ a:hover { text-decoration: underline; }
   width: 48px;
   height: 48px;
   aspect-ratio: 1 / 1;
-  border: 1px solid var(--border);
   border-radius: var(--radius-sm);
-  background: var(--brand-soft);
-  color: var(--brand-hover);
+  background: var(--brand);
+  color: #fff;
   font-weight: 800;
   font-size: 20px;
   display: flex;
@@ -506,43 +615,19 @@ a:hover { text-decoration: underline; }
   overflow: hidden;
 }
 .job-logo img { width: 100%; height: 100%; object-fit: cover; display: block; }
-/* Monogram tints: six quiet muted pairs (every text/background pair ≥ 4.5:1),
-   picked by hashing the company name — see avatarIndex() in lib/format.ts. */
-.avatar-0 { background: #e6f4ef; color: #0a5f4a; }
-.avatar-1 { background: #e9eef5; color: #33506e; }
-.avatar-2 { background: #f6eedf; color: #71590f; }
-.avatar-3 { background: #f7eaea; color: #8a3a34; }
-.avatar-4 { background: #eceaf6; color: #4c3f78; }
-.avatar-5 { background: #e4f0f2; color: #275e66; }
+/* Vivid monogram palette (founder's reference mockup): eight saturated
+   solids with a white letter — every colour ≥ 4.5:1 against white text,
+   picked by hashing the company name; see avatarIndex() in lib/format.ts. */
+.avatar-0 { background: #2563eb; }
+.avatar-1 { background: #c2410c; }
+.avatar-2 { background: #7c3aed; }
+.avatar-3 { background: #dc2626; }
+.avatar-4 { background: #db2777; }
+.avatar-5 { background: #0f766e; }
+.avatar-6 { background: #b45309; }
+.avatar-7 { background: #0e7a5f; }
 .job-card .job-main { flex: 1; min-width: 0; }
-/* The pill never shrinks (nowrap); on narrow cards the row wraps and the
-   pill drops to its own line, still right-aligned via margin-left: auto. */
-.job-title-row { display: flex; align-items: flex-start; gap: 8px 12px; flex-wrap: wrap; }
-.job-card h3 { margin: 0 0 4px; font-size: 16px; line-height: 1.4; flex: 1; min-width: 0; }
-/* Salary pill on the title row — only when the job states a real figure.
-   brand-hover on brand-soft = 6.75:1. */
-.salary-pill {
-  flex: 0 0 auto;
-  margin-left: auto;
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  background: var(--brand-soft);
-  color: var(--brand-hover);
-  font-weight: 700;
-  font-size: 13px;
-  padding: 4px 10px;
-  border-radius: var(--radius-sm);
-  min-height: 28px;
-  white-space: nowrap;
-}
-.salary-pill svg { width: 14px; height: 14px; flex: 0 0 14px; }
-/* Single-column cards: the title takes the full row and the pill wraps to
-   its own line underneath (still right-aligned) instead of squeezing the
-   title into a one-word-per-line column. */
-@media (max-width: 699px) {
-  .job-title-row h3 { flex-basis: 100%; }
-}
+.job-card h3 { margin: 0 0 4px; font-size: 17px; font-weight: 600; line-height: 1.35; }
 .job-card .company-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .job-card .company { font-weight: 600; font-size: 14px; }
 /* Every published job passed manual moderation — the badge states exactly
@@ -557,27 +642,27 @@ a:hover { text-decoration: underline; }
   white-space: nowrap;
 }
 .badge-approved svg { width: 14px; height: 14px; flex: 0 0 14px; }
-.job-card .meta {
-  color: var(--muted);
-  font-size: 13px;
-  margin-top: 4px;
-  display: flex;
-  align-items: flex-start;
-  gap: 4px;
-  flex-wrap: wrap;
-}
-.job-card .meta svg { width: 14px; height: 14px; flex: 0 0 14px; }
-.job-card .salary {
+/* Salary line under the company row: a stated figure is green semibold
+   (brand on white = 5.29:1); "Thỏa thuận" stays plain muted text. */
+.job-card .salary-line {
   color: var(--brand);
-  font-weight: 800;
-  margin-top: 8px;
-  font-size: 16px;
+  font-weight: 600;
+  font-size: 15px;
+  margin-top: 6px;
+}
+.job-card .salary-line.is-negotiable { color: var(--muted); font-weight: 500; }
+/* Meta row: employment type · relative posted time · location. */
+.job-card .meta-row {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 4px 16px;
+  flex-wrap: wrap;
+  margin-top: 8px;
+  color: var(--muted);
+  font-size: 13px;
 }
-.job-card .salary svg { width: 18px; height: 18px; flex: 0 0 18px; }
-.job-card .card-foot { display: flex; align-items: center; gap: 8px; margin-top: 8px; flex-wrap: wrap; }
+.job-card .meta-item { display: inline-flex; align-items: center; gap: 4px; }
+.job-card .meta-row svg { width: 14px; height: 14px; flex: 0 0 14px; }
 .chip {
   display: inline-flex;
   align-items: center;
@@ -799,6 +884,27 @@ a:hover { text-decoration: underline; }
   justify-content: center;
 }
 .audience-panel .btn { margin-top: auto; }
+/* Candidate panel: pale green (mockup steps band) with solid brand step
+   discs — white numerals on brand = 5.29:1; step text is the verified
+   muted-on-soft pair (4.96:1), strong lead-ins ink (14.78:1). */
+.audience-panel--soft { background: var(--brand-soft); border-color: var(--brand-soft); }
+.audience-panel--soft .step-num { background: var(--brand); color: #fff; }
+/* Employer panel: solid deep green (the gradient stays in the hero).
+   White headings (9.45:1), #cfe0da step text (6.90:1), brand-soft
+   eyebrow (8.35:1), bright-green step discs and CTA with deep text
+   (#04382a on #34d399 = 6.81:1; hover #2ebd85 = 5.44:1). */
+.audience-panel--deep {
+  background: #07503c;
+  border-color: #07503c;
+  color: #fff;
+}
+.audience-panel--deep .eyebrow { color: var(--brand-soft); }
+.audience-panel--deep .steps li { color: #cfe0da; }
+.audience-panel--deep .steps li strong { color: #fff; }
+.audience-panel--deep .step-num { background: #34d399; color: #04382a; }
+.audience-panel--deep .btn-bright { background: #34d399; color: #04382a; }
+.audience-panel--deep .btn-bright:hover { background: #2ebd85; color: #04382a; }
+.audience-panel--deep :focus-visible { outline-color: rgba(255, 255, 255, 0.85); }
 
 /* ---------- Job detail ---------- */
 .detail-card {

@@ -245,3 +245,11 @@ export async function publishedCount(db: D1Database): Promise<number> {
     .first<{ n: number }>();
   return row?.n ?? 0;
 }
+
+/** Distinct companies that have at least one published job (hero stat). */
+export async function publishedCompanyCount(db: D1Database): Promise<number> {
+  const row = await db
+    .prepare(`SELECT COUNT(DISTINCT company_id) AS n FROM jobs WHERE status = 'published'`)
+    .first<{ n: number }>();
+  return row?.n ?? 0;
+}

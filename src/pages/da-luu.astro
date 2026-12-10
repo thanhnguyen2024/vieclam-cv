@@ -47,6 +47,16 @@ import Layout from '../layouts/Layout.astro';
         '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></svg>';
       var SVG_BRIEFCASE =
         '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="7" width="20" height="14" rx="2"/><path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"/></svg>';
+      var SVG_CHECK =
+        '<svg viewBox="0 0 24 24" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>';
+      // Same hash as avatarIndex() in lib/format.ts — keep the two in sync.
+      function avatarIdx(name) {
+        var h = 0;
+        for (var i = 0; i < name.length; i++) {
+          h = (h * 31 + name.charCodeAt(i)) >>> 0;
+        }
+        return h % 8;
+      }
 
       function esc(s) {
         return String(s == null ? '' : s)
@@ -92,17 +102,19 @@ import Layout from '../layouts/Layout.astro';
               html +=
                 '<article class="job-card-wrap">' +
                 '<a class="job-card" href="' + esc(j.url) + '">' +
-                '<span class="job-logo" aria-hidden="true">' + initial + '</span>' +
+                '<span class="job-logo avatar-' + avatarIdx(j.company_name || '') + '" aria-hidden="true">' + initial + '</span>' +
                 '<span class="job-main">' +
                 '<h3>' + esc(j.title) + '</h3>' +
-                '<div class="company">' + esc(j.company_name) + '</div>' +
+                '<div class="company-row"><span class="company">' + esc(j.company_name) + '</span>' +
+                '<span class="badge-approved">' + SVG_CHECK + 'Đã duyệt</span></div>' +
+                '<div class="salary-line' + (j.salary === 'Thỏa thuận' ? ' is-negotiable' : '') + '">' + esc(j.salary) + '</div>' +
+                '<div class="meta-row">' +
+                '<span class="meta-item">' + SVG_BRIEFCASE + esc(j.employment_label) + '</span>' +
+                '<span class="meta-item">' + SVG_CLOCK + esc(j.time_ago) + '</span>' +
                 (j.location_name
-                  ? '<div class="meta">' + SVG_PIN + '<span>' + esc(j.location_name) +
-                    (j.category_name ? ' · ' + esc(j.category_name) : '') + '</span></div>'
+                  ? '<span class="meta-item">' + SVG_PIN + esc(j.location_name) + '</span>'
                   : '') +
-                '<div class="salary">' + esc(j.salary) + '</div>' +
-                '<div class="card-foot"><span class="chip">' + esc(j.employment_label) + '</span>' +
-                '<span class="time-ago">' + SVG_CLOCK + esc(j.time_ago) + '</span></div>' +
+                '</div>' +
                 '</span></a>' +
                 '<button type="button" class="save-btn is-saved" data-save-slug="' + esc(j.slug) +
                 '" aria-pressed="true" aria-label="Bỏ lưu tin: ' + esc(j.title) + '" title="Bỏ lưu">' +

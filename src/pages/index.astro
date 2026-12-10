@@ -1,24 +1,32 @@
 ---
-// vieclam.cv — home: hero search, category grid, latest jobs, audience band, top provinces.
+// vieclam.cv — home, rebuilt to the founder's reference mockup: gradient
+// hero with live stat chips, overlapping search card, top-8 categories,
+// latest jobs, two-panel steps band, province chips. Every number on the
+// page is a live D1 query result — no figure is typed by hand.
 import { env } from 'cloudflare:workers';
 import Layout from '../layouts/Layout.astro';
 import JobCard from '../components/JobCard.astro';
 import EmptyState from '../components/EmptyState.astro';
-import SectionHead from '../components/SectionHead.astro';
 import Icon from '../components/Icon.astro';
 import { categoryIcon } from '../lib/category-icons';
-import { getCategories, getLocations, latestJobs, publishedCount } from '../lib/db';
+import { getCategories, getLocations, latestJobs, publishedCount, publishedCompanyCount } from '../lib/db';
 
 const db = env.DB;
-const [categories, locations, latest, totalPublished] = await Promise.all([
+const [categories, locations, latest, totalPublished, totalCompanies] = await Promise.all([
   getCategories(db),
   getLocations(db),
-  latestJobs(db, 12),
+  latestJobs(db, 10),
   publishedCount(db),
+  publishedCompanyCount(db),
 ]);
-const topProvinces = [...locations].sort((a, b) => (b.job_count ?? 0) - (a.job_count ?? 0)).slice(0, 12);
+// Category chapter: the 8 categories with the most published jobs.
+const topCats = [...categories].sort((a, b) => (b.job_count ?? 0) - (a.job_count ?? 0)).slice(0, 8);
+// Province chips: only provinces that actually have published jobs.
+const jobProvinces = locations
+  .filter((l) => (l.job_count ?? 0) > 0)
+  .sort((a, b) => (b.job_count ?? 0) - (a.job_count ?? 0));
 
-// Quick-link chips under the hero search: the most-searched categories.
+// Quick-link chips under the search card: the most-searched categories.
 const QUICK_SLUGS = [
   'cong-nghe-thong-tin',
   'ke-toan-kiem-toan',
@@ -35,56 +43,111 @@ const quickCats = QUICK_SLUGS.map((s) => categories.find((c) => c.slug === s)).f
 <Layout title="ViệcLàm.cv — Tìm việc nhanh, đúng việc thật" ogTitle="Tìm việc nhanh, đúng việc thật">
   <section class="hero">
     <div class="container">
-      <p class="eyebrow">Nền tảng việc làm cho người Việt</p>
-      <h1>Tìm việc nhanh, đúng việc thật</h1>
-      <p class="tagline">
-        {totalPublished > 0
-          ? `${totalPublished} việc làm đang tuyển trên toàn quốc. Ứng tuyển ngay, không cần tài khoản.`
-          : 'Việc làm mới trên toàn quốc. Ứng tuyển ngay, không cần tài khoản.'}
-      </p>
+      <div class="hero-top">
+        <div class="hero-copy">
+          <p class="hero-eyebrow">Nền tảng việc làm cho người Việt</p>
+          <h1>Tìm việc nhanh,<br />đúng việc thật</h1>
+          <p class="tagline">
+            {totalPublished > 0
+              ? `${totalPublished} việc làm đang tuyển trên toàn quốc. Ứng tuyển ngay, không cần tài khoản.`
+              : 'Việc làm mới trên toàn quốc. Ứng tuyển ngay, không cần tài khoản.'}
+          </p>
+        </div>
+        {/* Stat chips: live counts only. The third chip is a true process
+            fact — every published job passed manual moderation. */}
+        <div class="hero-chips">
+          <div class="stat-chip stat-chip--a">
+            <span class="stat-chip-icon"><Icon name="briefcase" /></span>
+            <span class="stat-chip-text">
+              <strong>{totalPublished}</strong>
+              <small>Việc làm đang tuyển</small>
+            </span>
+          </div>
+          <div class="stat-chip stat-chip--b">
+            <span class="stat-chip-icon"><Icon name="building" /></span>
+            <span class="stat-chip-text">
+              <strong>{totalCompanies}</strong>
+              <small>Doanh nghiệp đang tuyển</small>
+            </span>
+          </div>
+          <div class="stat-chip stat-chip--c">
+            <span class="stat-chip-icon"><Icon name="shield-check" /></span>
+            <span class="stat-chip-text">
+              <strong>100%</strong>
+              <small>Tin được duyệt tay</small>
+            </span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  {/* The search card overlaps the hero's bottom edge: static layout (the
+      hero reserves the space with bottom padding), so nothing shifts. */}
+  <section class="search-zone">
+    <div class="container">
       <form class="search-form" method="get" action="/viec-lam" role="search" aria-label="Tìm việc làm">
         <div class="field">
-          <label for="q">Từ khóa</label>
           <div class="input-icon-wrap">
             <Icon name="search" class="icon input-icon" />
-            <input id="q" name="q" type="search" placeholder="Ví dụ: kế toán, bán hàng, lái xe…" autocomplete="off" />
+            <input
+              id="q"
+              name="q"
+              type="search"
+              placeholder="Tên công việc, từ khóa…"
+              autocomplete="off"
+              aria-label="Từ khóa"
+            />
             <button type="button" class="input-clear" id="q-clear" aria-label="Xóa từ khóa" hidden>
               <Icon name="x" />
             </button>
           </div>
         </div>
         <div class="field">
-          <label for="nganh">Ngành nghề</label>
-          <select id="nganh" name="nganh">
-            <option value="">Tất cả ngành</option>
-            {categories.map((c) => <option value={c.slug}>{c.name}</option>)}
-          </select>
+          <div class="input-icon-wrap">
+            <Icon name="briefcase" class="icon input-icon" />
+            <select id="nganh" name="nganh" aria-label="Ngành nghề">
+              <option value="">Ngành nghề</option>
+              {categories.map((c) => <option value={c.slug}>{c.name}</option>)}
+            </select>
+          </div>
         </div>
         <div class="field">
-          <label for="tinh">Tỉnh / thành phố</label>
-          <select id="tinh" name="tinh">
-            <option value="">Tất cả tỉnh thành</option>
-            {locations.map((l) => <option value={l.slug}>{l.name}</option>)}
-          </select>
+          <div class="input-icon-wrap">
+            <Icon name="map-pin" class="icon input-icon" />
+            <select id="tinh" name="tinh" aria-label="Tỉnh / thành phố">
+              <option value="">Tỉnh / Thành phố</option>
+              {locations.map((l) => <option value={l.slug}>{l.name}</option>)}
+            </select>
+          </div>
         </div>
-        <button class="btn" type="submit">Tìm việc</button>
+        <button class="btn" type="submit">
+          <Icon name="search" />
+          Tìm việc
+        </button>
       </form>
 
       {
         quickCats.length > 0 && (
           <div class="quick-row">
-            <span class="quick-label">Ngành nổi bật:</span>
             <div class="quick-chips">
               {quickCats.map((c) => (
                 <a class="quick-chip" href={`/nganh/${c.slug}`}>
+                  <Icon name={categoryIcon(c.slug)} />
                   {c.name}
                 </a>
               ))}
               {/* Filter chips map to real listing filters only: the salary
                   buckets in lib/db.ts (no 15-triệu threshold exists) and the
                   employment-type filter. */}
-              <a class="quick-chip" href="/viec-lam?luong=10-20">Lương 10 – 20 triệu</a>
-              <a class="quick-chip" href="/viec-lam?loai=FULL_TIME">Toàn thời gian</a>
+              <a class="quick-chip" href="/viec-lam?luong=10-20">
+                <Icon name="banknote" />
+                Lương 10 – 20 triệu
+              </a>
+              <a class="quick-chip" href="/viec-lam?loai=FULL_TIME">
+                <Icon name="clock" />
+                Toàn thời gian
+              </a>
             </div>
           </div>
         )
@@ -110,46 +173,26 @@ const quickCats = QUICK_SLUGS.map((s) => categories.find((c) => c.slug === s)).f
           sync();
         })();
       </script>
-
-      <ul class="hero-meta">
-        <li>
-          <Icon name="grid" />
-          {categories.length} ngành nghề
-        </li>
-        <li>
-          <Icon name="map-pin" />
-          {locations.length} tỉnh thành
-        </li>
-        <li>
-          <Icon name="check" />
-          Đăng tin miễn phí
-        </li>
-        <li>
-          <Icon name="shield-check" />
-          Mọi tin đều được duyệt tay trước khi đăng
-        </li>
-      </ul>
     </div>
   </section>
 
   <div class="container">
     <section class="section" id="nganh-nghe" aria-labelledby="h-cats">
-      <SectionHead
-        eyebrow="Ngành nghề"
-        title="Việc làm theo ngành nghề"
-        id="h-cats"
-        sub="Chọn ngành để xem các tin đang tuyển."
-      />
+      <div class="home-head">
+        <h2 id="h-cats">Việc làm theo ngành nghề</h2>
+        <p>Khám phá cơ hội trong các lĩnh vực phổ biến</p>
+      </div>
       <div class="grid-cats">
         {
-          categories.map((c) => (
+          topCats.map((c) => (
             <a class="cat-card" href={`/nganh/${c.slug}`}>
               <span class="cat-icon">
                 <Icon name={categoryIcon(c.slug)} />
               </span>
-              <span class="cat-text">
-                <span class="cat-name">{c.name}</span>
-                <span class="cat-count">{c.job_count ?? 0} việc đang tuyển</span>
+              <span class="cat-name">{c.name}</span>
+              <span class="cat-foot">
+                <span class="cat-count">{c.job_count ?? 0} việc làm</span>
+                <Icon name="arrow-right" class="cat-arrow" />
               </span>
             </a>
           ))
@@ -158,14 +201,16 @@ const quickCats = QUICK_SLUGS.map((s) => categories.find((c) => c.slug === s)).f
     </section>
 
     <section class="section" aria-labelledby="h-latest">
-      <SectionHead
-        eyebrow="Tin mới đăng"
-        title="Việc làm mới nhất"
-        id="h-latest"
-        sub="Các tin tuyển dụng vừa được duyệt đăng."
-        linkHref="/viec-lam"
-        linkText="Xem tất cả"
-      />
+      <div class="home-head home-head--row">
+        <div>
+          <h2 id="h-latest">Việc làm mới nhất</h2>
+          <p>Các tin tuyển dụng vừa được duyệt đăng.</p>
+        </div>
+        <a class="section-link" href="/viec-lam">
+          Xem tất cả
+          <Icon name="arrow-right" />
+        </a>
+      </div>
       {
         latest.length > 0 ? (
           <div class="job-list">
@@ -184,12 +229,14 @@ const quickCats = QUICK_SLUGS.map((s) => categories.find((c) => c.slug === s)).f
       }
     </section>
 
-    <section class="section" aria-labelledby="h-audience">
-      <h2 id="h-audience" class="sr-only">Hướng dẫn cho ứng viên và nhà tuyển dụng</h2>
+    <section class="section" aria-labelledby="h-steps">
+      <div class="home-head">
+        <h2 id="h-steps">3 Bước Tìm Việc &amp; Tuyển Dụng</h2>
+      </div>
       <div class="audience-grid">
-        <div class="audience-panel">
+        <div class="audience-panel audience-panel--soft">
           <p class="eyebrow">Dành cho ứng viên</p>
-          <h3>Ba bước tới việc làm mới</h3>
+          <h3>Ba bước tìm việc làm mới</h3>
           <ol class="steps">
             <li>
               <span class="step-num" aria-hidden="true">1</span>
@@ -206,7 +253,7 @@ const quickCats = QUICK_SLUGS.map((s) => categories.find((c) => c.slug === s)).f
           </ol>
           <a class="btn" href="/viec-lam">Tìm việc ngay</a>
         </div>
-        <div class="audience-panel">
+        <div class="audience-panel audience-panel--deep">
           <p class="eyebrow">Dành cho nhà tuyển dụng</p>
           <h3>Ba bước nhận hồ sơ ứng viên</h3>
           <ol class="steps">
@@ -223,20 +270,25 @@ const quickCats = QUICK_SLUGS.map((s) => categories.find((c) => c.slug === s)).f
               <span><strong>Nhận hồ sơ trong mục quản trị</strong> — xem và tải CV của ứng viên ngay trên hệ thống.</span>
             </li>
           </ol>
-          <a class="btn secondary" href="/dang-tin">Đăng tin miễn phí</a>
+          <a class="btn btn-bright" href="/dang-tin">Đăng tin miễn phí</a>
         </div>
       </div>
     </section>
 
     <section class="section" id="tinh-thanh" aria-labelledby="h-provinces">
-      <SectionHead
-        eyebrow="Địa phương"
-        title="Việc làm theo tỉnh thành"
-        id="h-provinces"
-        sub="Tìm việc gần nơi bạn sống."
-      />
+      <div class="home-head">
+        <h2 id="h-provinces">Việc làm theo tỉnh thành</h2>
+        <p>Tìm việc gần nơi bạn sống.</p>
+      </div>
       <div class="province-links">
-        {topProvinces.map((l) => <a href={`/tinh/${l.slug}`}>Việc làm tại {l.name}</a>)}
+        {
+          jobProvinces.map((l) => (
+            <a href={`/tinh/${l.slug}`}>
+              <Icon name="map-pin" />
+              Việc làm tại {l.name}
+            </a>
+          ))
+        }
       </div>
     </section>
   </div>

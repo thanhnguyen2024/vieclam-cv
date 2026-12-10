@@ -1,11 +1,14 @@
 ---
 // Job card — identical structure on home, listings, taxonomy, related, saved.
-// Fixed 48×48 company frame (monogram today, logo image later) so card
-// geometry never changes when content loads. The monogram tint is a quiet
-// muted colour picked deterministically by hashing the company name.
-// A stated salary becomes a pill on the title row; "Thỏa thuận" stays a
-// plain line under the meta row. Every published job was hand-moderated,
-// so the "Đã duyệt" badge is a factual statement, shown on every card.
+// Fixed 48×48 company frame so card geometry never changes when content
+// loads. The monogram sits on a vivid saturated colour picked
+// deterministically by hashing the company name (white letter, every
+// palette colour ≥ 4.5:1). Anatomy follows the founder's reference
+// mockup: title, company + "Đã duyệt" check, salary line (green semibold
+// for a stated figure, plain muted text for "Thỏa thuận"), then a meta
+// row of employment type · relative posted time · location. Every
+// published job was hand-moderated, so the "Đã duyệt" marker is a
+// factual statement, shown on every card.
 import type { JobCardRow } from '../lib/db';
 import { formatSalary, employmentTypeLabel, timeAgo, avatarIndex } from '../lib/format';
 import Icon from './Icon.astro';
@@ -16,7 +19,6 @@ interface Props {
 const { job } = Astro.props;
 const href = `/viec-lam/${job.slug}`;
 const initial = (job.company_name.trim().charAt(0) || 'C').toUpperCase();
-const deadlineLabel = job.deadline ? job.deadline.split('-').reverse().join('/') : null;
 const salaryText = formatSalary(job);
 const hasSalary = salaryText !== 'Thỏa thuận';
 ---
@@ -25,51 +27,29 @@ const hasSalary = salaryText !== 'Thỏa thuận';
   <a class="job-card" href={href} aria-label={job.title}>
     <span class={`job-logo avatar-${avatarIndex(job.company_name)}`} aria-hidden="true">{initial}</span>
     <span class="job-main">
-      <span class="job-title-row">
-        <h3>{job.title}</h3>
-        {
-          hasSalary && (
-            <span class="salary-pill">
-              <Icon name="banknote" />
-              {salaryText}
-            </span>
-          )
-        }
-      </span>
+      <h3>{job.title}</h3>
       <div class="company-row">
         <span class="company">{job.company_name}</span>
         <span class="badge-approved"><Icon name="check" />Đã duyệt</span>
       </div>
-      {
-        job.location_name && (
-          <div class="meta">
-            <Icon name="map-pin" />
-            <span>
-              {job.location_name}
-              {job.category_name && <> · {job.category_name}</>}
-            </span>
-          </div>
-        )
-      }
-      {
-        !hasSalary && (
-          <div class="salary">
-            <Icon name="banknote" />
-            {salaryText}
-          </div>
-        )
-      }
-      <div class="card-foot">
-        <span class="chip"><Icon name="clock" />{employmentTypeLabel(job.employment_type)}</span>
+      <div class={hasSalary ? 'salary-line' : 'salary-line is-negotiable'}>{salaryText}</div>
+      <div class="meta-row">
+        <span class="meta-item">
+          <Icon name="briefcase" />
+          {employmentTypeLabel(job.employment_type)}
+        </span>
+        <span class="meta-item">
+          <Icon name="clock" />
+          {timeAgo(job.created_at)}
+        </span>
         {
-          deadlineLabel && (
-            <span class="deadline">
-              <Icon name="calendar" />
-              Hạn nộp: {deadlineLabel}
+          job.location_name && (
+            <span class="meta-item">
+              <Icon name="map-pin" />
+              {job.location_name}
             </span>
           )
         }
-        <span class="time-ago"><Icon name="clock" />{timeAgo(job.created_at)}</span>
       </div>
     </span>
   </a>
