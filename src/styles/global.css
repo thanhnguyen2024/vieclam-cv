@@ -35,6 +35,12 @@
   --radius: 14px;
   --radius-sm: 10px;
   --shadow: 0 1px 2px rgba(21, 32, 28, 0.05), 0 4px 16px rgba(21, 32, 28, 0.05);
+  --shadow-hover: 0 2px 4px rgba(21, 32, 28, 0.06), 0 10px 28px rgba(21, 32, 28, 0.09);
+  /* Motion tokens (emil-design-eng): strong ease-out for UI feedback,
+     never ease-in; hover/press feedback stays in the 150–200ms band. */
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --dur-fast: 150ms;
+  --dur-med: 200ms;
   --font: 'Be Vietnam Pro', 'Be Vietnam Pro Fallback', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
 }
 
@@ -50,12 +56,27 @@ body {
   color: var(--ink);
   line-height: 1.55;
   -webkit-font-smoothing: antialiased;
+  /* No grey tap flash on mobile; the :active states below are the feedback. */
+  -webkit-tap-highlight-color: transparent;
 }
 
-a { color: var(--brand); text-decoration: none; }
+a { color: var(--brand); text-decoration: none; text-underline-offset: 3px; }
 a:hover { text-decoration: underline; }
+a, button { touch-action: manipulation; }
 
 ::selection { background: var(--brand); color: #fff; }
+input, textarea { caret-color: var(--brand); }
+/* Placeholder at the verified muted-on-white pair, never browser grey. */
+::placeholder { color: var(--muted); opacity: 1; }
+
+/* Headings balance, body copy avoids orphans (impeccable typeset). */
+h1, h2, h3 { text-wrap: balance; }
+p, li { text-wrap: pretty; }
+
+/* Counts, salaries and pagination never jitter between digits. */
+.stat-chip-text strong, .cat-card .cat-count, .salary-line, .detail-salary,
+.sa-salary, .result-count, .pagination a, .pagination span,
+.stat-card .num, .time-ago, .deadline { font-variant-numeric: tabular-nums; }
 
 .sr-only {
   position: absolute;
@@ -1105,3 +1126,101 @@ table.admin-table tr:last-child td { border-bottom: 0; }
 .inline-actions form { margin: 0; }
 .login-wrap { max-width: 420px; margin: 48px auto; }
 .login-wrap h1 { font-size: 20px; }
+
+/* ---------- Interaction polish (2026-12-10, impeccable + emil-design-eng) ----------
+   Hover/press feedback on every control: exact properties only (never
+   `transition: all`), transform/opacity + colour, 150–200ms ease-out.
+   Press = scale(0.98) so buttons feel responsive; card lift only where a
+   real hover exists, so touch never gets a stuck hover state. */
+.btn, .header-inner a.cta, .main-nav a, .header-admin, .quick-chip,
+.province-links a, .pagination a, .admin-nav a, .section-link,
+.save-btn, .input-clear, .filter-toggle {
+  transition: background-color var(--dur-fast) var(--ease-out),
+    border-color var(--dur-fast) var(--ease-out),
+    color var(--dur-fast) var(--ease-out),
+    transform var(--dur-fast) var(--ease-out);
+}
+.btn:active, .header-inner a.cta:active { transform: scale(0.98); }
+.quick-chip:active, .province-links a:active, .pagination a:active { transform: scale(0.97); }
+.save-btn:active, .input-clear:active { transform: scale(0.92); }
+.save-btn svg { transition: transform var(--dur-med) var(--ease-out); }
+.save-btn.is-saved svg { transform: scale(1.08); }
+
+.job-card, .cat-card {
+  transition: border-color var(--dur-fast) var(--ease-out),
+    box-shadow var(--dur-med) var(--ease-out),
+    transform var(--dur-med) var(--ease-out);
+}
+@media (hover: hover) and (pointer: fine) {
+  .job-card:hover, .cat-card:hover {
+    transform: translateY(-2px);
+    box-shadow: var(--shadow-hover);
+  }
+  .cat-card:hover .cat-arrow { transform: translateX(2px); }
+}
+.cat-arrow { transition: transform var(--dur-med) var(--ease-out), color var(--dur-fast) var(--ease-out); }
+.section-link svg { transition: transform var(--dur-med) var(--ease-out); }
+@media (hover: hover) and (pointer: fine) {
+  .section-link:hover svg { transform: translateX(2px); }
+}
+.field input, .field select, .field textarea {
+  transition: border-color var(--dur-fast) var(--ease-out),
+    outline-color var(--dur-fast) var(--ease-out);
+}
+
+/* Missing control states (impeccable polish §4): disabled + file upload. */
+.btn:disabled, .btn[aria-disabled='true'] {
+  opacity: 0.55;
+  cursor: not-allowed;
+  transform: none;
+}
+.field input[type='file'] { padding: 8px 12px; }
+.field input[type='file']::file-selector-button {
+  font: inherit;
+  font-weight: 600;
+  font-size: 14px;
+  min-height: 36px;
+  padding: 6px 14px;
+  margin-right: 12px;
+  border: 1.5px solid var(--brand);
+  border-radius: var(--radius-sm);
+  background: var(--brand-soft);
+  color: var(--brand-hover);
+  cursor: pointer;
+}
+
+/* Footer-bottom links were 18px tall on desktop — full 44px targets. */
+.footer-bottom a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 2px 4px;
+  margin: -10px 0;
+}
+.site-footer :focus-visible { outline-color: rgba(255, 255, 255, 0.85); }
+
+/* Break-ui hardening: unbroken employer strings can never push a card
+   wider than its column or clip the salary line. */
+.job-card h3, .job-card .company, .detail-card h1, .detail-company,
+.company-box .cname, .cat-card .cat-name { overflow-wrap: anywhere; }
+.job-card .salary-line, .detail-salary { overflow-wrap: anywhere; }
+
+/* Skeleton shimmer: opacity only, compositor-friendly. */
+@keyframes skeleton-pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.55; } }
+.skeleton-block { animation: skeleton-pulse 1.6s ease-in-out infinite; }
+
+/* Reduced motion: no smooth scroll, no lift/press/shimmer — state changes
+   still read instantly through colour alone. */
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+  .job-card:hover, .cat-card:hover,
+  .btn:active, .header-inner a.cta:active,
+  .quick-chip:active, .province-links a:active, .pagination a:active,
+  .save-btn:active, .input-clear:active,
+  .cat-card:hover .cat-arrow, .section-link:hover svg { transform: none; }
+}
