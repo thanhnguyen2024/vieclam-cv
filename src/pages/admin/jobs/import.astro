@@ -1,0 +1,291 @@
+---
+// /admin/jobs/import — bulk import of partner-sourced job postings (JSON).
+// Admin-only. Imported jobs land as `pending` with source='partner' so they
+// go through the normal moderation queue. This feature NEVER sends email:
+// the mailer hooks live in /dang-tin and /admin/jobs/action only.
+import { env } from 'cloudflare:workers';
+import Layout from '../../../layouts/Layout.astro';
+import AdminNav from '../../../components/AdminNav.astro';
+import { getAdmin } from '../../../lib/auth';
+import { slugify, EMPLOYMENT_TYPE_LABEL } from '../../../lib/format';
+
+const admin = await getAdmin(Astro.request, env);
+if (!admin) return Astro.redirect('/admin/login');
+
+const MAX_ITEMS = 200;
+const MAX_SALARY = 300_000_000;
+
+interface SkipEntry {
+  title: string;
+  reason: string;
+}
+
+let fatalError = '';
+let result: { received: number; processed: number; inserted: number; skipped: SkipEntry[] } | null =
+  null;
+
+function strField(item: Record<string, unknown>, name: string): string {
+  const v = item[name];
+  return typeof v === 'string' ? v.trim() : '';
+}
+
+/** Salary from JSON: number (or numeric string) → cleaned VND amount or null. */
+function salaryField(item: Record<string, unknown>, name: string): number | null {
+  const v = item[name];
+  let n: number | null = null;
+  if (typeof v === 'number' && Number.isFinite(v)) n = Math.round(v);
+  else if (typeof v === 'string' && v.trim()) {
+    const parsed = Number.parseInt(v.replace(/[^\d]/g, ''), 10);
+    if (Number.isFinite(parsed)) n = parsed;
+  }
+  if (n === null || n <= 0 || n > MAX_SALARY) return null;
+  return n;
+}
+
+if (Astro.request.method === 'POST') {
+  const db = env.DB;
+  const form = await Astro.request.formData();
+  const file = form.get('file');
+
+  if (!(file instanceof File) || file.size === 0) {
+    fatalError = 'Vui lòng chọn file JSON để nhập.';
+  } else {
+    let parsed: unknown = null;
+    try {
+      parsed = JSON.parse(await file.text());
+    } catch {
+      fatalError = 'File không phải JSON hợp lệ.';
+    }
+    if (!fatalError && !Array.isArray(parsed)) {
+      fatalError = 'File JSON phải là một mảng các tin tuyển dụng.';
+    }
+
+    if (!fatalError && Array.isArray(parsed)) {
+      const received = parsed.length;
+      const items = parsed.slice(0, MAX_ITEMS);
+
+      const { results: catRows } = await db
+        .prepare('SELECT id, slug FROM categories')
+        .all<{ id: number; slug: string }>();
+      const categoryBySlug = new Map(catRows.map((c) => [c.slug, c.id]));
+      const { results: locRows } = await db
+        .prepare('SELECT id, name FROM locations')
+        .all<{ id: number; name: string }>();
+      const locationByName = new Map(locRows.map((l) => [l.name, l.id]));
+
+      let inserted = 0;
+      const skipped: SkipEntry[] = [];
+
+      for (const raw of items) {
+        const item: Record<string, unknown> =
+          raw && typeof raw === 'object' ? (raw as Record<string, unknown>) : {};
+        const displayTitle = strField(item, 'title') || '(không có tiêu đề)';
+        try {
+          const companyName = strField(item, 'company');
+          const title = strField(item, 'title');
+          const descriptionRaw = strField(item, 'description');
+          if (!companyName) {
+            skipped.push({ title: displayTitle, reason: 'Thiếu tên công ty.' });
+            continue;
+          }
+          if (!title) {
+            skipped.push({ title: displayTitle, reason: 'Thiếu tiêu đề tin.' });
+            continue;
+          }
+          if (!descriptionRaw) {
+            skipped.push({ title: displayTitle, reason: 'Thiếu mô tả công việc.' });
+            continue;
+          }
+
+          const categorySlug = strField(item, 'category_slug');
+          const categoryId = categoryBySlug.get(categorySlug);
+          if (categoryId === undefined) {
+            skipped.push({
+              title: displayTitle,
+              reason: `Ngành nghề không tồn tại: "${categorySlug || '(trống)'}".`,
+            });
+            continue;
+          }
+          const locationName = strField(item, 'location_name');
+          const locationId = locationByName.get(locationName);
+          if (locationId === undefined) {
+            skipped.push({
+              title: displayTitle,
+              reason: `Tỉnh / thành phố không khớp: "${locationName || '(trống)'}".`,
+            });
+            continue;
+          }
+
+          // Company: find-or-create by slug; contact fields set on create only.
+          const companySlug = slugify(companyName) || `cong-ty-${Date.now()}`;
+          await db
+            .prepare(
+              `INSERT OR IGNORE INTO companies (name, slug, contact_name, contact_email, contact_phone, is_verified)
+               VALUES (?, ?, ?, ?, ?, 0)`,
+            )
+            .bind(
+              companyName,
+              companySlug,
+              strField(item, 'contact_name') || null,
+              strField(item, 'contact_email') || null,
+              strField(item, 'contact_phone') || null,
+            )
+            .run();
+          const company = await db
+            .prepare('SELECT id FROM companies WHERE slug = ?')
+            .bind(companySlug)
+            .first<{ id: number }>();
+          if (!company) {
+            skipped.push({ title: displayTitle, reason: 'Không tạo được công ty.' });
+            continue;
+          }
+
+          // Duplicate guard: same company + normalized-equal title (any status).
+          const { results: existing } = await db
+            .prepare('SELECT title FROM jobs WHERE company_id = ?')
+            .bind(company.id)
+            .all<{ title: string }>();
+          const normalizedTitle = slugify(title);
+          if (existing.some((j) => slugify(j.title) === normalizedTitle)) {
+            skipped.push({
+              title: displayTitle,
+              reason: 'Tin trùng: công ty đã có tin với tiêu đề tương đương.',
+            });
+            continue;
+          }
+
+          // Attribution footer for partner-sourced posts (unless already present).
+          let description = descriptionRaw;
+          const sourceGroup = strField(item, 'source_group');
+          if (sourceGroup && !description.toLowerCase().includes('đăng hộ')) {
+            description += `\n\n— Nguồn: ViệcLàm.cv đăng hộ từ nhóm Facebook "${sourceGroup}" — thông tin theo nhà tuyển dụng, ứng viên vui lòng liên hệ trực tiếp theo thông tin trong tin.`;
+          }
+
+          let salaryMin = salaryField(item, 'salary_min');
+          let salaryMax = salaryField(item, 'salary_max');
+          if (salaryMin !== null && salaryMax !== null && salaryMin > salaryMax) {
+            [salaryMin, salaryMax] = [salaryMax, salaryMin];
+          }
+          const employmentRaw = strField(item, 'employment_type');
+          const employmentType =
+            employmentRaw in EMPLOYMENT_TYPE_LABEL ? employmentRaw : 'FULL_TIME';
+          const deadlineRaw = strField(item, 'deadline');
+          const deadline = /^\d{4}-\d{2}-\d{2}$/.test(deadlineRaw) ? deadlineRaw : null;
+
+          // Unique job slug: slugified title, suffixed on collision (as /dang-tin).
+          const baseSlug = slugify(title) || `tin-tuyen-dung-${Date.now()}`;
+          let jobSlug = baseSlug;
+          for (let i = 2; ; i++) {
+            const clash = await db.prepare('SELECT id FROM jobs WHERE slug = ?').bind(jobSlug).first();
+            if (!clash) break;
+            jobSlug = `${baseSlug}-${i}`;
+          }
+
+          await db
+            .prepare(
+              `INSERT INTO jobs (company_id, category_id, location_id, title, slug, description, requirements,
+                                 salary_min, salary_max, salary_currency, salary_type, employment_type, deadline, status, source)
+               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'VND', 'month', ?, ?, 'pending', 'partner')`,
+            )
+            .bind(
+              company.id,
+              categoryId,
+              locationId,
+              title,
+              jobSlug,
+              description,
+              strField(item, 'requirements') || null,
+              salaryMin,
+              salaryMax,
+              employmentType,
+              deadline,
+            )
+            .run();
+          inserted++;
+        } catch {
+          skipped.push({ title: displayTitle, reason: 'Lỗi xử lý khi nhập tin này.' });
+        }
+      }
+
+      result = { received, processed: items.length, inserted, skipped };
+    }
+  }
+}
+---
+
+<Layout title="Nhập tin hàng loạt | Quản trị ViệcLàm.cv" robots="noindex,nofollow">
+  <div class="container">
+    <AdminNav active="jobs" adminName={admin.display_name ?? admin.username} />
+    <h1 class="admin-h1">Nhập tin tuyển dụng hàng loạt</h1>
+    <p><a href="/admin/jobs?status=pending">← Quay lại danh sách tin</a></p>
+
+    {
+      fatalError && (
+        <div class="alert error" role="alert">
+          {fatalError}
+        </div>
+      )
+    }
+
+    {
+      result && (
+        <>
+          <div class="alert success" role="status">
+            Đã nhập <strong>{result.inserted}</strong> tin vào hàng chờ duyệt
+            {result.skipped.length > 0 && (
+              <>
+                {' '}
+                · bỏ qua <strong>{result.skipped.length}</strong> tin
+              </>
+            )}
+            .
+            {result.received > result.processed && (
+              <> File có {result.received} mục, chỉ xử lý tối đa {MAX_ITEMS} mục mỗi lần.</>
+            )}
+          </div>
+          {result.skipped.length > 0 && (
+            <div class="alert warning" role="status">
+              <strong>Các tin bị bỏ qua:</strong>
+              <ul>
+                {result.skipped.map((s) => (
+                  <li>
+                    <strong>{s.title}</strong> — {s.reason}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+          <p>
+            <a class="btn" href="/admin/jobs?status=pending">
+              Xem hàng chờ duyệt
+            </a>
+          </p>
+        </>
+      )
+    }
+
+    <form class="content-card" method="post" action="/admin/jobs/import" enctype="multipart/form-data">
+      <div class="field">
+        <label for="imp-file">File JSON danh sách tin tuyển dụng</label>
+        <input id="imp-file" name="file" type="file" accept=".json,application/json" required />
+        <p class="hint">
+          File là một mảng JSON. Mỗi tin bắt buộc có: <code>company</code>, <code>title</code>,{' '}
+          <code>description</code>, <code>category_slug</code> (slug ngành nghề) và{' '}
+          <code>location_name</code> (tên tỉnh / thành phố khớp đúng danh mục). Các trường không bắt
+          buộc: <code>contact_name</code>, <code>contact_phone</code>, <code>contact_email</code>,{' '}
+          <code>salary_min</code>, <code>salary_max</code> (VNĐ), <code>employment_type</code>,{' '}
+          <code>requirements</code>, <code>deadline</code> (YYYY-MM-DD), <code>source_group</code>,{' '}
+          <code>source_url</code>.
+        </p>
+        <p class="hint">
+          Tin nhập vào sẽ ở trạng thái <strong>chờ duyệt</strong> với nguồn “đối tác” và không gửi
+          email thông báo. Tin trùng tiêu đề trong cùng công ty sẽ bị bỏ qua. Tối đa {MAX_ITEMS} tin
+          mỗi lần nhập.
+        </p>
+      </div>
+      <div class="form-actions">
+        <button class="btn" type="submit">Nhập tin</button>
+      </div>
+    </form>
+  </div>
+</Layout>

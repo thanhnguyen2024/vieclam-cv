@@ -63,6 +63,9 @@ const attachmentsByJob = await getAttachmentsForJobs(
   <div class="container">
     <AdminNav active="jobs" adminName={admin.display_name ?? admin.username} />
     <h1 class="admin-h1">Quản lý tin tuyển dụng</h1>
+    <p>
+      <a class="btn small ghost" href="/admin/jobs/import">Nhập tin hàng loạt (JSON)</a>
+    </p>
 
     {notice && <div class="alert success" role="status">Đã cập nhật trạng thái tin.</div>}
 
