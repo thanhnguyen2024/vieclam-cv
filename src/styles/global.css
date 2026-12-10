@@ -310,7 +310,7 @@ a:hover { text-decoration: underline; }
 }
 .stat-chip-icon svg { width: 22px; height: 22px; }
 .stat-chip-text strong { display: block; font-size: 20px; font-weight: 800; line-height: 1.15; }
-.stat-chip-text small { font-size: 13px; color: var(--brand-soft); }
+.stat-chip-text small { font-size: 13px; color: var(--brand-soft); text-wrap: balance; }
 @media (min-width: 900px) {
   .stat-chip--a { align-self: flex-end; }
   .stat-chip--b { align-self: flex-start; margin-left: 24px; }
@@ -318,7 +318,8 @@ a:hover { text-decoration: underline; }
 }
 @media (max-width: 899px) {
   .hero-chips { flex-direction: row; flex-wrap: wrap; }
-  .stat-chip { flex: 1 1 150px; min-width: 0; }
+  .stat-chip { flex: 1 1 150px; min-width: 0; padding: 10px 12px; gap: 10px; }
+  .stat-chip-icon { flex: 0 0 40px; width: 40px; height: 40px; }
 }
 /* Search zone: the white card overlaps the hero's bottom edge. */
 .search-zone { position: relative; z-index: 5; margin-top: -56px; }
