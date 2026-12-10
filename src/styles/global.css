@@ -397,6 +397,37 @@ p, li { text-wrap: pretty; }
 }
 .field .input-icon-wrap input { padding-left: 44px; padding-right: 48px; }
 .field .input-icon-wrap select { padding-left: 44px; }
+/* iOS Safari ignores padding-left on a native <select>, so the absolutely
+   positioned icon lands on top of the value text. For selects the icon goes
+   in normal flow instead: the wrap carries the field chrome and the select
+   sits borderless inside it, so the text can never slide under the icon. */
+.select-icon-wrap {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 12px;
+  min-height: 48px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: #fff;
+}
+.select-icon-wrap .input-icon { position: static; transform: none; flex: 0 0 auto; }
+.field .select-icon-wrap select {
+  flex: 1 1 auto;
+  min-width: 0;
+  width: auto;
+  min-height: 46px;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+.search-form .select-icon-wrap:focus-within {
+  border-color: var(--brand);
+  outline: 3px solid rgba(14, 122, 95, 0.45);
+  outline-offset: 0;
+}
+.search-form .select-icon-wrap select:focus { outline: none; border-color: transparent; }
 /* The custom clear button replaces the browser's native search cancel. */
 .input-icon-wrap input::-webkit-search-cancel-button { -webkit-appearance: none; appearance: none; }
 .input-clear {
