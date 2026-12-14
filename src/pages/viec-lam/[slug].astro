@@ -59,7 +59,9 @@ const jsonLd: Record<string, unknown> = {
     '@type': 'Place',
     address: {
       '@type': 'PostalAddress',
+      ...(job.company_address ? { streetAddress: job.company_address } : {}),
       addressLocality: job.location_name ?? '',
+      ...(job.location_name ? { addressRegion: job.location_name } : {}),
       addressCountry: 'VN',
     },
   },
