@@ -117,20 +117,33 @@ if (Astro.request.method === 'POST') {
           }
 
           // Company: find-or-create by slug; contact fields set on create only.
+          // Address is also backfilled onto an existing company that has none,
+          // so partner imports can supply the workplace address over time.
           const companySlug = slugify(companyName) || `cong-ty-${Date.now()}`;
+          const companyAddress = strField(item, 'company_address') || null;
           await db
             .prepare(
-              `INSERT OR IGNORE INTO companies (name, slug, contact_name, contact_email, contact_phone, is_verified)
-               VALUES (?, ?, ?, ?, ?, 0)`,
+              `INSERT OR IGNORE INTO companies (name, slug, address, contact_name, contact_email, contact_phone, is_verified)
+               VALUES (?, ?, ?, ?, ?, ?, 0)`,
             )
             .bind(
               companyName,
               companySlug,
+              companyAddress,
               strField(item, 'contact_name') || null,
               strField(item, 'contact_email') || null,
               strField(item, 'contact_phone') || null,
             )
             .run();
+          if (companyAddress) {
+            await db
+              .prepare(
+                `UPDATE companies SET address = ?
+                 WHERE slug = ? AND (address IS NULL OR address = '')`,
+              )
+              .bind(companyAddress, companySlug)
+              .run();
+          }
           const company = await db
             .prepare('SELECT id FROM companies WHERE slug = ?')
             .bind(companySlug)
@@ -272,7 +285,8 @@ if (Astro.request.method === 'POST') {
           File là một mảng JSON. Mỗi tin bắt buộc có: <code>company</code>, <code>title</code>,{' '}
           <code>description</code>, <code>category_slug</code> (slug ngành nghề) và{' '}
           <code>location_name</code> (tên tỉnh / thành phố khớp đúng danh mục). Các trường không bắt
-          buộc: <code>contact_name</code>, <code>contact_phone</code>, <code>contact_email</code>,{' '}
+          buộc: <code>company_address</code> (địa chỉ làm việc, dùng cho dữ liệu cấu trúc),{' '}
+          <code>contact_name</code>, <code>contact_phone</code>, <code>contact_email</code>,{' '}
           <code>salary_min</code>, <code>salary_max</code> (VNĐ), <code>employment_type</code>,{' '}
           <code>requirements</code>, <code>deadline</code> (YYYY-MM-DD), <code>source_group</code>,{' '}
           <code>source_url</code>.
